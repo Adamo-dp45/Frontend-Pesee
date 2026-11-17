@@ -19,6 +19,17 @@
             - Ce sur quoi la décision se prend, avant le formulaire : le montant réclamé, ce que
               l'entreprise a en caisse, et le motif de l'opérateur. Approuver DÉPLACE DE L'ARGENT.
         #}
+        {% set caisse = demande.caisse|default('NUMERIQUE') %}
+        {#
+            - Le nom du champ se compose depuis la caisse : 'BANCAIRE' donne 'soldeBancaire'. Un
+              ternaire binaire était là avant, et il faisait passer toute caisse non physique pour
+              du flotte — trois montants plausibles et faux, juste au-dessus du bouton qui déplace
+              l'argent.
+        #}
+        {% set champ = 'solde' ~ caisse|capitalize %}
+        {# 'strict_variables' lève sur une clé absente : seul '|default' pose la question sans la faire lever. #}
+        {% set duPoste = demande.site[champ]|default(null) %}
+        {% set deLEntreprise = entreprise[champ]|default(null) %}
         <twig:Card class="mb-4">
             {#
                 - Les trois chiffres qui décident, tous sur LA CAISSE DEMANDÉE : ce que l'opérateur
@@ -26,26 +37,29 @@
                   caisse-là. Montrer un cumul ferait approuver une dotation que la caisse visée ne
                   peut pas financer.
             #}
-            {% set physique = demande.caisse|default('NUMERIQUE') == 'PHYSIQUE' %}
             <twig:Card:Content class="grid gap-3 pt-6 sm:grid-cols-4">
                 <div>
                     <p class="text-xs text-muted-foreground">Caisse demandée</p>
-                    <p class="text-lg font-semibold">{{ demande.caisseLibelle|default(physique ? 'Caisse physique' : 'Caisse numérique') }}</p>
+                    <p class="text-lg font-semibold">{{ demande.caisseLibelle|default(caisse) }}</p>
                 </div>
                 <div>
                     <p class="text-xs text-muted-foreground">Montant demandé</p>
                     <p class="text-lg font-semibold tabular-nums">{{ demande.montantDemande|number_format(0, ',', ' ') }} F</p>
                 </div>
+                {#
+                    - Un tiret plutôt qu'un zéro quand le niveau ne tient pas cette caisse : zéro se lit
+                      « vide », et ferait refuser une dotation pour une raison qui n'existe pas.
+                #}
                 <div>
                     <p class="text-xs text-muted-foreground">Cette caisse du poste</p>
                     <p class="text-lg font-semibold tabular-nums">
-                        {{ ((physique ? demande.site.soldePhysique : demande.site.soldeNumerique)|default(0))|number_format(0, ',', ' ') }} F
+                        {{ duPoste is null ? '—' : (duPoste|number_format(0, ',', ' ') ~ ' F') }}
                     </p>
                 </div>
                 <div>
                     <p class="text-xs text-muted-foreground">Cette caisse de l'entreprise</p>
                     <p class="text-lg font-semibold tabular-nums">
-                        {{ ((physique ? entreprise.soldePhysique : entreprise.soldeNumerique)|default(0))|number_format(0, ',', ' ') }} F
+                        {{ deLEntreprise is null ? '—' : (deLEntreprise|number_format(0, ',', ' ') ~ ' F') }}
                     </p>
                 </div>
                 {% if demande.motif %}
@@ -56,6 +70,21 @@
                 {% endif %}
             </twig:Card:Content>
         </twig:Card>
+
+        {#
+            - Une caisse qu'un pont bascule ne tient pas — la bancaire est à l'entreprise seule. Le
+              formulaire de demande ne la propose pas et l'API refuserait la dotation : reste le cas
+              d'une demande arrivée par un autre chemin, qu'il vaut mieux nommer que laisser deviner.
+        #}
+        {% if duPoste is null %}
+            <twig:Alert variant="destructive" class="mb-4">
+                <twig:ux:icon name="lucide:triangle-alert" class="size-4" />
+                <twig:Alert:Description>
+                    Un pont bascule ne tient pas cette caisse : elle est à l'entreprise seule. Cette
+                    demande ne peut pas être approuvée, elle ne peut qu'être rejetée.
+                </twig:Alert:Description>
+            </twig:Alert>
+        {% endif %}
 
         {# Une demande déjà traitée : l'API refuse, autant le dire avant la saisie #}
         {% if demande.statut != 'EN_ATTENTE' %}

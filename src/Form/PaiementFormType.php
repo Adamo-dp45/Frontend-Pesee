@@ -10,7 +10,7 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotNull;
-use Symfony\Component\Validator\Constraints\Positive;
+use Symfony\Component\Validator\Constraints\PositiveOrZero;
 
 /*
     - Le versement à un planteur, par mobile money. Rien n'est automatique : c'est un opérateur qui
@@ -42,12 +42,28 @@ class PaiementFormType extends AbstractType
                 'constraints' => [new NotNull(message: 'Le mode de règlement est obligatoire')],
                 'attr' => ['data-mode-reglement' => 'mode'],
             ])
-            ->add('montant', IntegerType::class, [
-                'label' => 'Montant à verser (F CFA)',
-                'help' => 'Un planteur peut être payé en plusieurs fois : la pesée passe alors de « non payée » à « partielle », puis « soldée ».',
+            /*
+                - DEUX CHAMPS, UN PAR PART. Zéro veut dire « on ne verse rien sur celle-là », et c'est
+                  un cas courant : la plupart des planteurs n'ont pas de transport, et régler la seule
+                  récolte est le geste ordinaire du guichet.
+                - 'PositiveOrZero' et non 'Positive' sur chacun : exiger les deux strictement positifs
+                  interdirait précisément ce que cet écran apporte. C'est l'API qui refuse les deux à
+                  zéro, et qui borne chaque part — voir le commentaire de tête.
+            */
+            ->add('montantProduit', IntegerType::class, [
+                'label' => 'Sur la récolte (F CFA)',
+                'help' => 'Zéro pour ne rien verser sur la récolte. Elle se règle en plusieurs fois.',
                 'constraints' => [
                     new NotNull(),
-                    new Positive(message: 'Le montant doit être supérieur à zéro'),
+                    new PositiveOrZero(message: 'Le montant versé sur la récolte ne peut pas être négatif'),
+                ],
+            ])
+            ->add('montantTransport', IntegerType::class, [
+                'label' => 'Sur le transport (F CFA)',
+                'help' => 'Zéro pour ne rien verser sur le transport. Il se règle en plusieurs fois, lui aussi.',
+                'constraints' => [
+                    new NotNull(),
+                    new PositiveOrZero(message: 'Le montant versé sur le transport ne peut pas être négatif'),
                 ],
             ])
             /*
@@ -69,6 +85,17 @@ class PaiementFormType extends AbstractType
                 'choices' => array_combine($options['reseaux'], $options['reseaux']),
                 'placeholder' => '— Choisir un réseau —',
                 'required' => false,
+            ])
+            /*
+                - Celui-ci ne sert QU'AU CHÈQUE, et pour la même raison que les deux précédents ne
+                  servent qu'au mobile : il reste facultatif ici, et c'est l'API qui l'exige quand
+                  le mode l'impose. Sans lui, le versement est introuvable sur le relevé bancaire.
+            */
+            ->add('numeroCheque', TextType::class, [
+                'label' => 'Numéro du chèque',
+                'help' => 'Celui qui permettra de retrouver ce règlement sur le relevé bancaire.',
+                'required' => false,
+                'constraints' => [new Length(max: 50)],
             ])
         ;
     }

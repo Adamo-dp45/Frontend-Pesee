@@ -1,11 +1,10 @@
 import * as React from 'react'
 import { ColumnDef } from '@tanstack/react-table'
-import { Badge } from '@/assets/components/ui/badge'
 import { buttonVariants } from '@/assets/components/ui/button'
 import { cn } from '@/assets/lib/utils'
 import { ServerDataTable } from '../../components/server/server-data-table'
 import { entetesDepuis } from '../../components/server/server-data-table-column-header'
-import { dateSeule, numero, texte } from '../../components/cellules'
+import { dateSeule, Etat, numero, texte } from '../../components/cellules'
 import { ServerMeta, ServerTableFilter, SortMeta } from '../../hooks/useServerTable'
 import { Pesee } from '../../models/pesee.model'
 
@@ -98,27 +97,35 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
                   est la plus importante des deux : c'est elle qui explique un reste qui a baissé
                   sans qu'un franc soit encore confirmé.
             */
+            /*
+                - DEUX LIGNES, UNE PAR PART, parce qu'on peut désormais régler l'une sans l'autre : un
+                  seul chiffre ne dit plus sur quoi il reste de l'argent à sortir. La part qui n'a
+                  rien à payer disparaît plutôt que d'afficher un zéro — la plupart des planteurs
+                  n'ont pas de transport, et une colonne de zéros ne s'oublie jamais assez vite.
+            */
             cell: ({ row }) => {
                 const du = row.original.montantdu ?? 0
                 const retenue = row.original.retenue ?? 0
-                const transport = row.original.montanttransport ?? 0
-                /* Ce qu'on peut REMETTRE au planteur, et non ce que vaut sa récolte : son transport s'y ajoute, et la part mise sur son épargne ne passera pas par le guichet. */
-                const payable = row.original.montantpayable ?? Math.max(0, du + transport - retenue)
-                const paye = row.original.montantpaye ?? 0
+                const produit = row.original.resteaengagerproduit ?? 0
+                const transport = row.original.resteaengagertransport ?? 0
                 const enVol = row.original.montantenvol ?? 0
-                const aEngager = row.original.resteaengager ?? Math.max(0, payable - paye - enVol)
+                const paye = row.original.montantpaye ?? 0
 
                 return (
                     <div>
-                        <div className="font-semibold">{francs(aEngager)}</div>
+                        <div className="font-semibold">{francs(produit + transport)}</div>
+                        {(produit > 0 || transport > 0) && (
+                            <div className="text-xs text-muted-foreground">
+                                {produit > 0 && <>récolte {francs(produit)}</>}
+                                {produit > 0 && transport > 0 && ' · '}
+                                {transport > 0 && <>transport {francs(transport)}</>}
+                            </div>
+                        )}
                         {/* Un versement partiel déjà fait doit se voir : sinon on repaie la totalité */}
                         {paye > 0 && (
-                            <div className="text-xs text-muted-foreground">{francs(paye)} déjà versés sur {francs(payable)}</div>
+                            <div className="text-xs text-muted-foreground">{francs(paye)} déjà versés</div>
                         )}
-                        {/* Les deux écarts avec le ticket que le planteur a en main, où il lit la récolte SEULE */}
-                        {transport > 0 && (
-                            <div className="text-xs text-muted-foreground">dont {francs(transport)} de transport</div>
-                        )}
+                        {/* L'écart avec le ticket que le planteur a en main, où il lit la récolte SEULE */}
                         {retenue > 0 && (
                             <div className="text-xs text-muted-foreground">{francs(retenue)} mis en compte sur {francs(du)}</div>
                         )}
@@ -132,9 +139,9 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
         {
             id: 'statutReglement',
             header: 'Règlement',
-            cell: ({ row }) => row.original.statutReglement === 'PARTIEL'
-                ? <Badge variant="secondary">Partielle</Badge>
-                : <Badge variant="outline">Non payée</Badge>,
+            /* Les QUATRE états. La pastille n'en traitait que deux, et 'SOLDE' comme 'RETENU'
+               s'affichaient donc « Non payée » — faux dans les deux cas. */
+            cell: ({ row }) => <Etat statut={row.original.statutReglement} />,
         },
         {
             id: 'actions',

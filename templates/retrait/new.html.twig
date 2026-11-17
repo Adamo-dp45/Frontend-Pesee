@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Demander un retrait{% endblock %}
+
+{% block body %}
+    <div class="mb-6">
+        <a href="{{ path('retrait.index') }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
+            ← Retour aux retraits
+        </a>
+        <h1 class="mt-2 text-2xl font-semibold tracking-tight">Demander un retrait</h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+            Votre administrateur décidera. L'argent ne sortira qu'ensuite, au guichet.
+        </p>
+    </div>
+
+    {% include 'retrait/_form.html.twig' with { button: 'Envoyer la demande' } %}
+{% endblock %}

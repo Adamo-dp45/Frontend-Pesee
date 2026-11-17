@@ -81,7 +81,13 @@ final class BilanController extends AbstractController
             - Chaque ligne porte ses URL, composées ici. React n'en fabrique aucune, et c'est le contrôleur qui décide si une pesée est payable : terminée et non soldée. Une pesée en cours n'a rien à régler, elle n'a pas encore de poids net.
         */
         $donnees['items'] = array_map(function(array $pesee): array {
-            $reste = ($pesee['montantdu'] ?? 0) - ($pesee['montantpaye'] ?? 0);
+            /*
+            - 'resteapayer' vient de l'API, et c'est tout l'intérêt : il tient compte du transport, de
+              la retenue et de ce qui est déjà versé sur CHAQUE part. La formule d'avant — « dû moins
+              payé » — ignorait les trois : une pesée dont la seule récolte était soldée perdait son
+              lien « Verser » alors que son transport restait dû.
+        */
+        $reste = (int) ($pesee['resteapayer'] ?? 0);
 
             return $pesee + [
                 'url' => $this->generateUrl('pesee.voir', ['id' => $pesee['id']]),

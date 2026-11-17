@@ -17,11 +17,16 @@
         {# Les erreurs du formulaire sont rendues par 'form_errors' dans sa carte, plus ici #}
 
         {#
-            - Les deux caisses côte à côte, et non le seul cumul : c'est en les voyant qu'on choisit
+            - Les caisses côte à côte, et non le seul cumul : c'est en les voyant qu'on choisit
               laquelle recharger. Un total de dix millions ne dit pas qu'il ne reste plus un billet.
         #}
         <twig:Card class="mb-4">
-            <twig:Card:Content class="pt-6 grid gap-4 sm:grid-cols-2">
+            {#
+                - LES TROIS SOLDES, et non plus deux. Sans celui de la banque, l'administrateur
+                  choisissait « caisse bancaire » dans la liste déroulante sans voir ce qu'elle
+                  contient : il décidait à l'aveugle du seul montant qu'il ne pouvait pas vérifier.
+            #}
+            <twig:Card:Content class="pt-6 grid gap-4 sm:grid-cols-3">
                 <div>
                     <p class="text-sm text-muted-foreground">Caisse physique — espèces</p>
                     <p class="text-2xl font-semibold tabular-nums mt-1">
@@ -32,6 +37,12 @@
                     <p class="text-sm text-muted-foreground">Caisse numérique — mobile money</p>
                     <p class="text-2xl font-semibold tabular-nums mt-1">
                         {{ (entreprise.soldeNumerique|default(0))|number_format(0, ',', ' ') }} F
+                    </p>
+                </div>
+                <div>
+                    <p class="text-sm text-muted-foreground">Caisse bancaire — chèques</p>
+                    <p class="text-2xl font-semibold tabular-nums mt-1">
+                        {{ (entreprise.soldeBancaire|default(0))|number_format(0, ',', ' ') }} F
                     </p>
                 </div>
             </twig:Card:Content>

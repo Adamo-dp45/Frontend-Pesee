@@ -70,7 +70,7 @@ final class CaisseController extends GestionController
     #[IsGranted('ENTREPRISE_RECHARGER')]
     public function recharge(Request $request): Response
     {
-        $form = $this->createForm(RechargeFormType::class, null, ['caisses' => self::CAISSES]);
+        $form = $this->createForm(RechargeFormType::class, null, ['caisses' => self::CAISSES_ENTREPRISE]);
         $form->handleRequest($request);
 
         if($form->isSubmitted() && $form->isValid()) {

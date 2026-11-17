@@ -9,7 +9,12 @@
       le serveur les ignore aussi quand le mode est « espèces ». C'est le serveur qui décide, ici on
       ne fait que ranger l'écran.
 
-    - Balisage : <select data-mode-reglement> pilote les <div data-si-mobile>.
+    - Balisage : <select data-mode-reglement> pilote les <div data-si-mode="MOBILE_MONEY">.
+
+    - L'attribut porte désormais le MODE et non plus un booléen. Il y en avait deux, il y en a
+      trois : le chèque a son propre champ — son numéro — qui n'a pas plus de sens en espèces que
+      le numéro de téléphone. Un second booléen aurait fait deux attributs à tenir d'accord ;
+      plusieurs modes sur un même bloc se séparent par une espace.
 */
 export const initModeReglement = () => {
     const mode = document.querySelector('[data-mode-reglement]')
@@ -17,11 +22,13 @@ export const initModeReglement = () => {
         return
     }
 
-    const blocs = document.querySelectorAll('[data-si-mobile]')
+    const blocs = document.querySelectorAll('[data-si-mode]')
 
     const appliquer = () => {
-        const mobile = mode.value === 'MOBILE_MONEY'
-        blocs.forEach(bloc => { bloc.hidden = !mobile })
+        blocs.forEach(bloc => {
+            const modes = (bloc.dataset.siMode || '').split(/\s+/).filter(Boolean)
+            bloc.hidden = !modes.includes(mode.value)
+        })
     }
 
     /*

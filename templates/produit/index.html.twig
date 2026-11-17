@@ -21,13 +21,15 @@
 
     {#
         - Les produits naissent sur le poste de pesée, qui les crée à la volée et les pousse à la
-          synchronisation. Le web n'en est pas le maître : il complète le prix et l'activation.
+          synchronisation. Le web n'en crée pas le référentiel, mais il en fixe le prix — c'est
+          ici qu'on paie, donc ici qu'on tarife.
     #}
     <twig:Alert variant="info" class="mb-6">
         <twig:ux:icon name="lucide:info" class="size-4" />
         <twig:Alert:Description>
-            Le prix circule dans les deux sens : le poste envoie le sien à chaque synchronisation,
-            et vous pouvez le corriger ici. Le dernier qui modifie l'emporte.
+            Le prix se fixe <strong>ici, et seulement ici</strong> : le poste pèse, il ne tarife pas.
+            Un produit qu'un peseur crée arrive sans prix, et ses pesées ne valent rien tant que
+            personne ne l'a tarifé — le filtre « en attente de prix » les rassemble.
         </twig:Alert:Description>
     </twig:Alert>
 

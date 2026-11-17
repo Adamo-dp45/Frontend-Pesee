@@ -145,6 +145,12 @@
                                 <span class="sb-text">Mises en compte</span>
                             </a>
                         {% endif %}
+                        {% if is_granted('DEMANDERETRAIT_VOIR') %}
+                            <a href="{{ path('retrait.index') }}" class="nav-link {{ app.current_route starts with 'retrait.' ? 'active' : '' }}" data-nav title="Retraits d'épargne">
+                                <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#demande"></use></svg>
+                                <span class="sb-text">Retraits d'épargne</span>
+                            </a>
+                        {% endif %}
                     </div>
 
                     <div class="sidebar-section">

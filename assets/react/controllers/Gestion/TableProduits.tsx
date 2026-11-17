@@ -7,9 +7,9 @@ import { ServerMeta, ServerTableFilter, SortMeta } from '../../hooks/useServerTa
 import { Produit } from '../../models/gestion.model'
 
 /*
-    - Le prix affiché ici est celui qui sert à valoriser les pesées. Il est bidirectionnel : le
-      poste l'envoie à chaque synchronisation et le web peut le corriger, le dernier qui modifie
-      l'emporte.
+    - Le prix affiché ici est celui qui valorise les pesées, et IL N'A QU'UNE SOURCE : cet écran.
+      Le poste pèse et crée les référentiels, il ne les tarife pas. Un 'prix' qui arriverait dans
+      une charge utile de synchronisation est jeté.
 */
 
 type Ligne = Produit & { url: string; urlEdit: string; urlDelete: string }
@@ -79,7 +79,7 @@ export default function TableProduits({ items, meta, queryParams, sortMeta, modi
         {
             id: 'createdAt',
             header: () => entete('createdAt', 'Créé le'),
-            // Un produit apparu récemment vient probablement du poste : c'est le signe qu'il attend son prix
+            // Un produit apparu récemment vient d'un poste, donc sans prix : la date est le signe qu'il en attend un
             cell: ({ row }) => <span className="text-xs text-muted-foreground">{dateHeure(row.original.createdAt)}</span>,
         },
         {
@@ -116,6 +116,20 @@ export default function TableProduits({ items, meta, queryParams, sortMeta, modi
             options: [
                 { label: 'Actif', value: 'true' },
                 { label: 'Désactivé', value: 'false' },
+            ],
+        },
+        /*
+            - UNE SEULE OPTION, et c'est la seule question qu'on se pose : qu'est-ce qui attend son
+              prix ? Depuis que le poste ne tarife plus, tout produit créé par un peseur naît à zéro
+              et ses pesées ne valent rien. La colonne le dit déjà en rouge ; ce filtre évite d'avoir
+              à parcourir la liste pour les trouver.
+        */
+        {
+            type: 'select',
+            name: 'prix',
+            label: 'Tarifés et non tarifés',
+            options: [
+                { label: 'En attente de prix', value: '0' },
             ],
         },
     ]

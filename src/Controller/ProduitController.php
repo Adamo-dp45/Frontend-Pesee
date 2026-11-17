@@ -23,7 +23,7 @@ final class ProduitController extends GestionController
     private const TRIS = ['codeproduit', 'libelle', 'prix', 'createdAt'];
 
     /* 'clé du formulaire' => 'filtre de l'API'. */
-    private const FILTRES = ['recherche' => 'libelle', 'site' => 'site', 'actif' => 'actif'];
+    private const FILTRES = ['recherche' => 'recherche', 'site' => 'site', 'actif' => 'actif', 'prix' => 'prix'];
 
     public function __construct(
         private readonly ApiHelper $api,

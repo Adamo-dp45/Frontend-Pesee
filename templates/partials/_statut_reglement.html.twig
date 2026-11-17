@@ -3,6 +3,7 @@
     'SOLDE':    { variant: 'default',   libelle: 'Soldée' },
     'PARTIEL':  { variant: 'secondary', libelle: 'Partielle' },
     'NON_PAYE': { variant: 'outline',   libelle: 'Non payée' },
+    'RETENU':   { variant: 'secondary', libelle: 'Retenue sur épargne' },
 } %}
 {% set etat = apparence[statut] ?? { variant: 'outline', libelle: statut|default('—') } %}
 

@@ -23,9 +23,8 @@ final class FournisseurController extends GestionController
     private const TRIS = ['codefournisseur', 'nom', 'prixtransport', 'createdAt'];
 
     /* 'clé du formulaire' => 'filtre de l'API'. */
-    private const FILTRES = ['recherche' => 'nom', 'site' => 'site', 'statut' => 'statut'];
+    private const FILTRES = ['recherche' => 'recherche', 'site' => 'site', 'statut' => 'statut'];
 
-    private const RESEAUX = ['ORANGE', 'MTN', 'MOOV', 'WAVE'];
 
     public function __construct(
         private readonly ApiHelper $api,
@@ -118,6 +117,7 @@ final class FournisseurController extends GestionController
                 'compte.fournisseur' => $id,
                 'itemsPerPage' => 10,
                 'order[createdAt]' => 'desc',
+                'order[id]' => 'desc', // Départage les écritures de la même seconde, sans quoi le relevé ne se chaîne plus
             ]),
             // Pour la liste déroulante d'ouverture. Le prix est dans le libellé : c'est lui qui borne le taux
             'produits' => $this->produitsTarifes((int) ($fournisseur['site']['id'] ?? 0)),

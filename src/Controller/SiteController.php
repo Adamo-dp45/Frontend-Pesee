@@ -35,7 +35,7 @@ final class SiteController extends GestionController
     private const TRIS = ['libellesite', 'code', 'soldePhysique', 'soldeNumerique', 'createdAt'];
 
     /* 'clé du formulaire' => 'filtre de l'API'. La recherche porte sur le libellé, c'est ce qu'on lit dans la colonne. */
-    private const FILTRES = ['recherche' => 'libellesite', 'statut' => 'statut'];
+    private const FILTRES = ['recherche' => 'recherche', 'statut' => 'statut'];
 
     /*
         - Les identifiants du poste, déposés en session le temps d'une redirection.
@@ -227,7 +227,7 @@ final class SiteController extends GestionController
                 'motif' => $this->ouNull($request->request->get('motif')),
             ]);
 
-            return sprintf('%s dotée. L\'argent a quitté la même caisse de l\'entreprise.', self::CAISSES[$caisse] ?? 'Caisse');
+            return sprintf('%s dotée. L\'argent a quitté la même caisse de l\'entreprise.', self::CAISSES_SITE[$caisse] ?? 'Caisse');
         });
     }
 

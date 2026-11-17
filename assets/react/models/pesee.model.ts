@@ -37,21 +37,39 @@ export interface Pesee {
        pesée n'a pas été arbitrée ; zéro quand elle l'a été sans prélèvement. */
     retenue: number | null
     tauxRetenue: number | null
+    /* DEUX PARTS PARTOUT, depuis qu'on règle la récolte et le transport séparément, chacun en
+       plusieurs fois. Les totaux restent à côté, pour les écrans qui n'ont pas à ventiler.
+       Tout est calculé par l'API : elle seule connaît la retenue, le déjà versé et le déjà
+       engagé, et un calcul fait ici afficherait un chiffre qu'elle refuserait. */
+    payableproduit: number | null
+    payabletransport: number | null
     /* Ce qu'on remettra vraiment au planteur au guichet : la récolte, plus le transport, moins la
        retenue. C'est LUI qui borne un versement — 'montantdu' reste ce que vaut la récolte seule. */
     montantpayable: number | null
     /* Le seul montant CONFIRMÉ par la passerelle. Tant qu'un versement est en vol, il ne bouge pas. */
     montantpaye: number | null
+    montantpayeproduit: number | null
+    montantpayetransport: number | null
     /* La créance du planteur : le payable moins ce qui lui a déjà été versé. */
     resteapayer: number | null
+    resteapayerproduit: number | null
+    resteapayertransport: number | null
     /* Ce qui a quitté la caisse sans réponse de la passerelle, et 'resteaengager' ce que l'API
        acceptera encore. Sans ces deux-là, une pesée qu'on vient de payer affiche le même reste
        qu'avant le versement, et on la repaie. */
     montantenvol: number | null
+    montantenvolproduit: number | null
+    montantenvoltransport: number | null
     resteaengager: number | null
+    resteaengagerproduit: number | null
+    resteaengagertransport: number | null
     statutReglement: StatutReglement | null
     /* Ce qui empêche de verser sur CETTE pesée, planteur compris : produit jamais tarifé, pesée déjà
        soldée, camion encore sur le pont. Calculé par l'API, qui refusera le versement pour la même
        raison — l'écran ne redécide rien, il dit à l'avance ce que le serveur répondrait. */
     motifNonPayable: string | null
+    /* Et le motif DE CHAQUE PART : une récolte sans prix n'empêche plus de payer le transport, donc
+       l'écran de versement doit pouvoir ouvrir une part et fermer l'autre, chacune avec sa raison. */
+    motifNonPayableProduit: string | null
+    motifNonPayableTransport: string | null
 }

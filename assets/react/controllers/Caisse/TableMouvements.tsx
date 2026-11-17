@@ -132,10 +132,14 @@ export default function TableMouvements({ items, meta, queryParams, sortMeta, si
             /* Lire le journal d'une seule caisse : c'est ainsi qu'on vérifie que sa chaîne de soldes se tient. */
             type: 'select',
             name: 'caisse',
-            label: 'Les deux caisses',
+            label: 'Toutes les caisses',
             options: [
                 { label: 'Espèces', value: 'PHYSIQUE' },
                 { label: 'Flotte mobile money', value: 'NUMERIQUE' },
+                /* La banque n'apparaît qu'au niveau de l'entreprise, mais elle DOIT figurer ici :
+                   sans elle, filtrer par caisse masquait les règlements par chèque sans le dire,
+                   et le libellé « les deux caisses » devenait un mensonge. */
+                { label: 'Banque', value: 'BANCAIRE' },
             ],
         },
         {

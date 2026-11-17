@@ -107,9 +107,9 @@ export default function TablePesees({ items, meta, queryParams, sortMeta, payabl
             meta: { aDroite: true },
             cell: ({ row }) => {
                 const transport = row.original.montanttransport ?? 0
-                /* « Reste » est ce que le guichet sortira encore, pas ce que vaut la récolte : le transport s'y ajoute, l'épargne s'en retranche. */
-                const reste = row.original.resteapayer
-                    ?? Math.max(0, (row.original.montantdu ?? 0) + transport - (row.original.retenue ?? 0) - (row.original.montantpaye ?? 0))
+                /* Les deux restes viennent de l'API : elle seule sait ce qui est déjà versé sur chaque part. */
+                const resteProduit = row.original.resteapayerproduit ?? 0
+                const resteTransport = row.original.resteapayertransport ?? 0
 
                 return (
                     <div>
@@ -118,8 +118,16 @@ export default function TablePesees({ items, meta, queryParams, sortMeta, payabl
                         {transport > 0 && (
                             <div className="text-xs text-muted-foreground">+ {nombre(transport, 'F')} de transport</div>
                         )}
+                        {/* Le reste PAR PART : depuis qu'on règle l'une sans l'autre, un reste unique ne dit plus sur quoi il porte */}
                         {(row.original.montantpaye ?? 0) > 0 && (
-                            <div className="text-xs text-muted-foreground">reste {nombre(reste, 'F')}</div>
+                            <div className="text-xs text-muted-foreground">
+                                {resteProduit + resteTransport === 0
+                                    ? 'rien à verser'
+                                    : [
+                                        resteProduit > 0 ? `récolte ${nombre(resteProduit, 'F')}` : null,
+                                        resteTransport > 0 ? `transport ${nombre(resteTransport, 'F')}` : null,
+                                    ].filter(Boolean).join(' · ')}
+                            </div>
                         )}
                     </div>
                 )

@@ -8,8 +8,9 @@ import { ServerMeta, ServerTableFilter, SortMeta } from '../../hooks/useServerTa
 import { Paiement } from '../../models/gestion.model'
 
 /*
-    - Les versements aux planteurs, par mobile money. Un versement porte toujours sur une pesée
-      précise, et une pesée peut être payée en plusieurs fois.
+    - Les versements aux planteurs, quel que soit le mode. Un versement porte sur une pesée, qui
+      peut être payée en plusieurs fois — OU SUR RIEN DU TOUT : un retrait d'épargne emprunte le
+      même chemin sans pesée, et c'est la colonne Pesée qui doit le dire.
 
     - Un versement EN COURS est déjà sorti de la caisse sans être confirmé : c'est lui qui explique
       l'écart entre le solde affiché d'un poste et ce que son opérateur peut réellement engager.
@@ -65,21 +66,48 @@ export default function TablePaiements({ items, meta, queryParams, sortMeta, sit
         {
             id: 'operation',
             header: 'Pesée',
-            // Un versement sans pesée n'existe pas : le ticket est le lien entre l'argent et la marchandise
-            cell: ({ row }) => <span className="font-mono text-xs">{texte(row.original.operation?.numticket)}</span>,
+            /* Le ticket est le lien entre l'argent et la marchandise — sauf pour un retrait
+               d'épargne, qui ne paie aucune récolte. Un tiret y laisserait croire à un versement
+               orphelin ; mieux vaut nommer ce que la ligne a servi. */
+            cell: ({ row }) => row.original.operation
+                ? <span className="font-mono text-xs">{texte(row.original.operation.numticket)}</span>
+                : <span className="text-xs text-muted-foreground italic">Retrait d'épargne</span>,
         },
         {
             id: 'modeReglement',
             header: 'Mode',
             /* Le mode dit de quelle caisse l'argent est sorti, et pourquoi certaines lignes sont
                confirmées d'emblée : des espèces ne passent par aucune passerelle. */
-            cell: ({ row }) => <Badge variant="outline">{row.original.modeReglementLibelle ?? row.original.modeReglement}</Badge>,
+            cell: ({ row }) => (
+                <div>
+                    <Badge variant="outline">{row.original.modeReglementLibelle ?? row.original.modeReglement}</Badge>
+                    {/* Le numéro du chèque se lit ici : c'est avec lui qu'on retrouve la ligne sur le relevé de banque */}
+                    {row.original.numeroCheque && (
+                        <div className="mt-1 font-mono text-xs text-muted-foreground">{row.original.numeroCheque}</div>
+                    )}
+                </div>
+            ),
         },
         {
             id: 'montant',
             header: () => entete('montant', 'Montant', true),
             meta: { aDroite: true },
-            cell: ({ row }) => montant(row.original.montant),
+            /* La ventilation sous le total : depuis qu'on règle la récolte et le transport
+               séparément, un montant seul ne dit plus ce que ce versement a payé. Elle ne
+               s'affiche que lorsqu'il y a bien deux parts — sinon le total suffit. */
+            cell: ({ row }) => (
+                <div>
+                    <div>{montant(row.original.montant)}</div>
+                    {row.original.montantproduit > 0 && row.original.montanttransport > 0 && (
+                        <div className="text-xs text-muted-foreground">
+                            récolte {montant(row.original.montantproduit)} · transport {montant(row.original.montanttransport)}
+                        </div>
+                    )}
+                    {row.original.montantproduit === 0 && row.original.montanttransport > 0 && (
+                        <div className="text-xs text-muted-foreground">transport seul</div>
+                    )}
+                </div>
+            ),
         },
         {
             id: 'statut',

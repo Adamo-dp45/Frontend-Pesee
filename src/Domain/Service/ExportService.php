@@ -237,16 +237,18 @@ final class ExportService
     /**
      * @param list<array<string, mixed>> $lignes
      *
-     * @return array{nbPesees: int, poidsnet: int, montantdu: int, montanttransport: int, montantpaye: int}
+     * @return array{nbPesees: int, poidsnet: int, montantdu: int, montanttransport: int, retenue: int, montantpaye: int}
      */
     private function totaliser(array $lignes): array
     {
-        $totaux = ['nbPesees' => count($lignes), 'poidsnet' => 0, 'montantdu' => 0, 'montanttransport' => 0, 'montantpaye' => 0];
+        // 'retenue' en fait partie depuis que le « reste à payer » imprimé la décompte : sans elle, le document annonçait une créance que le guichet ne devait pas
+        $totaux = ['nbPesees' => count($lignes), 'poidsnet' => 0, 'montantdu' => 0, 'montanttransport' => 0, 'retenue' => 0, 'montantpaye' => 0];
 
         foreach ($lignes as $pesee) {
             $totaux['poidsnet'] += (int) ($pesee['poidsnet'] ?? 0);
             $totaux['montantdu'] += (int) ($pesee['montantdu'] ?? 0);
             $totaux['montanttransport'] += (int) ($pesee['montanttransport'] ?? 0);
+            $totaux['retenue'] += (int) ($pesee['retenue'] ?? 0);
             $totaux['montantpaye'] += (int) ($pesee['montantpaye'] ?? 0);
         }
 

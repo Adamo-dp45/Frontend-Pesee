@@ -33,7 +33,6 @@ final class PaiementController extends GestionController
     /* 'clé du formulaire' => 'filtre de l'API'. La recherche porte sur la référence : c'est elle qu'on relit sur un reçu. */
     private const FILTRES = ['recherche' => 'reference', 'statut' => 'statut', 'site' => 'site'];
 
-    private const RESEAUX = ['ORANGE', 'MTN', 'MOOV', 'WAVE'];
 
     public function __construct(
         private readonly ApiHelper $api,
@@ -81,9 +80,12 @@ final class PaiementController extends GestionController
         */
         $form = $this->createForm(PaiementFormType::class, [
             /*
-                - 'resteaengager' et non « dû moins versé » : l'API décompte aussi ce qui est en vol chez la passerelle, et refuse au-delà. Pré-remplir avec la créance entière proposait donc un montant qu'elle allait rejeter dès qu'un versement était en cours — l'opérateur validait, et découvrait le plafond dans un message d'erreur.
+                - UN CHAMP PAR PART, chacun pré-rempli de SON reste. On règle désormais la récolte, le transport, ou les deux : effacer un champ, c'est dire « on n'y touche pas ».
+                - 'resteaengager…' et non « dû moins versé » : l'API décompte aussi ce qui est en vol chez la passerelle, et refuse au-delà. Pré-remplir avec la créance entière proposait un montant qu'elle allait rejeter dès qu'un versement était en cours — l'opérateur validait, et découvrait le plafond dans un message d'erreur.
+                - AUCUN REPLI CALCULÉ ICI : ces deux chiffres n'existent que dans l'API, qui seule connaît la retenue, le déjà versé et le déjà engagé. Un repli maison aurait proposé un autre montant que celui qu'elle accepte.
             */
-            'montant' => $pesee['resteaengager'] ?? max(0, ($pesee['montantdu'] ?? 0) + ($pesee['montanttransport'] ?? 0) - ($pesee['retenue'] ?? 0) - ($pesee['montantpaye'] ?? 0)),
+            'montantProduit' => (int) ($pesee['resteaengagerproduit'] ?? 0),
+            'montantTransport' => (int) ($pesee['resteaengagertransport'] ?? 0),
             /*
                 - Le mode proposé est celui que le planteur permet : s'il n'a pas de numéro exploitable, le mobile money lui est fermé et c'est l'espèce qui s'offre d'emblée. Proposer un mode qui va être refusé fait perdre un aller-retour, planteur devant soi.
             */
@@ -93,7 +95,9 @@ final class PaiementController extends GestionController
         ], ['reseaux' => self::RESEAUX, 'modes' => self::MODES_REGLEMENT]);
         $form->handleRequest($request);
 
-        $mobile = ($form->getData()['modeReglement'] ?? null) === 'MOBILE_MONEY';
+        $modeChoisi = $form->getData()['modeReglement'] ?? null;
+        $mobile = $modeChoisi === 'MOBILE_MONEY';
+        $cheque = $modeChoisi === 'CHEQUE';
 
         /*
             - Les deux champs mobiles ne sont obligatoires QUE pour le mobile money : le formulaire ne sait pas l'exprimer seul, et l'exiger de tous aurait rendu les espèces inutilisables. L'erreur se pose sous le champ concerné plutôt que dans un bandeau — c'est là que l'opérateur regarde.
@@ -109,13 +113,29 @@ final class PaiementController extends GestionController
             }
         }
 
+        /*
+            - Le numéro du chèque, dans le même esprit : obligatoire pour ce mode seulement. Sans
+              lui, le règlement est introuvable sur le relevé bancaire — deux chèques du même
+              montant au même planteur deviennent indiscernables.
+        */
+        if($form->isSubmitted() && $cheque && trim((string) ($form->getData()['numeroCheque'] ?? '')) === '') {
+            $form->get('numeroCheque')->addError(new FormError('Le numéro du chèque est obligatoire : c\'est lui qui permettra de le retrouver sur le relevé bancaire'));
+        }
+
         if($form->isSubmitted() && $form->isValid()) {
             try {
                 $this->api->post('/api/paiements', $form->getData() + ['operationId' => $operation]);
 
-                $this->addFlash('success', $mobile
-                    ? 'Versement engagé. Il sera confirmé par la passerelle.'
-                    : 'Versement enregistré. Les espèces ont quitté la caisse du poste.');
+                /*
+                    - Trois modes, trois vérités sur l'argent — et le chèque est le seul qui ne
+                      touche pas la caisse du poste. Le dire ici évite que l'opérateur cherche
+                      l'écart dans son tiroir.
+                */
+                $this->addFlash('success', match(true) {
+                    $mobile => 'Versement engagé. Il sera confirmé par la passerelle.',
+                    $cheque => 'Chèque enregistré. Il est tiré sur le compte en banque de l\'entreprise : la caisse du poste n\'a pas bougé.',
+                    default => 'Versement enregistré. Les espèces ont quitté la caisse du poste.',
+                });
 
                 return $this->redirectToRoute('paiement.index');
             } catch(ApiException $e) {

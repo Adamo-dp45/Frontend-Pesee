@@ -77,7 +77,7 @@ final class DemandeSoldeController extends GestionController
     {
         $form = $this->createForm(DemandeSoldeFormType::class, null, [
             'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
-            'caisses' => self::CAISSES,
+            'caisses' => self::CAISSES_SITE,
             'creation' => true,
         ]);
         $form->handleRequest($request);
@@ -89,6 +89,9 @@ final class DemandeSoldeController extends GestionController
                 $this->api->post('/api/demande_soldes', [
                     'site' => '/api/sites/' . $saisie['site'], // Relation en IRI
                     'montantDemande' => $saisie['montantDemande'],
+                    /* La caisse était collectée par le formulaire et jamais postée : toute demande
+                       retombait sur la caisse numérique, y compris celles qui réclamaient des billets. */
+                    'caisse' => $saisie['caisse'],
                     'motif' => $saisie['motif'],
                 ]);
 
@@ -122,7 +125,7 @@ final class DemandeSoldeController extends GestionController
             // La caisse se corrige comme le montant : on se trompe de caisse aussi facilement que de chiffre
             'caisse' => $demande['caisse'] ?? null,
             'motif' => $demande['motif'] ?? null,
-        ], ['caisses' => self::CAISSES]);
+        ], ['caisses' => self::CAISSES_SITE]);
         $form->handleRequest($request);
 
         if($form->isSubmitted() && $form->isValid()) {

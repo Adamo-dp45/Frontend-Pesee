@@ -18,21 +18,42 @@ abstract class GestionController extends AbstractController
     protected const JETON_INVALIDE = 'Votre formulaire a expiré, veuillez réessayer.';
 
     /*
-        - Les deux caisses, dans l'ordre où on les lit : les billets d'abord, le flotte ensuite. Une
-          seule liste pour tous les écrans qui en parlent — recharge, dotation, demande de solde —
-          sinon les libellés divergent d'un formulaire à l'autre et on finit par ne plus savoir
-          laquelle est laquelle.
+        - Les caisses, dans l'ordre où on les lit : les billets d'abord, le flotte ensuite, la banque
+          en dernier. Une seule déclaration pour tous les écrans qui en parlent — recharge,
+          dotation, demande de solde — sinon les libellés divergent d'un formulaire à l'autre et on
+          finit par ne plus savoir laquelle est laquelle.
         - Les clés sont les valeurs que l'API attend ; seuls les libellés sont à nous.
     */
-    public const CAISSES = [
+    /*
+        - DEUX LISTES, ET NON PLUS UNE, depuis l'arrivée du chèque. Elles ne décrivent pas le même
+          niveau : l'entreprise tient trois caisses, un pont bascule n'en tient que deux. Un carnet
+          de chèques ne se dote pas à une barrière de pesage.
+        - La liste unique d'avant était commode tant que les deux niveaux se ressemblaient. Laissée
+          commune, elle aurait proposé « caisse bancaire » dans le menu déroulant d'un opérateur,
+          qui aurait pu la réclamer pour son poste — l'API refuse, mais seulement une fois la
+          demande déposée, et c'est l'administrateur qui l'aurait découvert.
+    */
+    public const CAISSES_SITE = [
         'PHYSIQUE' => 'Caisse physique — les espèces du tiroir',
         'NUMERIQUE' => 'Caisse numérique — le flotte mobile money',
     ];
+
+    public const CAISSES_ENTREPRISE = self::CAISSES_SITE + [
+        'BANCAIRE' => 'Caisse bancaire — le compte sur lequel les chèques sont tirés',
+    ];
+
+    /*
+        - Les réseaux mobiles. Elle était recopiée à l'identique dans deux contrôleurs, et un
+          troisième écran de versement en aurait fait trois exemplaires à tenir d'accord avec
+          l'énumération de l'API. Une seule, ici, avec les caisses et les modes.
+    */
+    public const RESEAUX = ['ORANGE', 'MTN', 'MOOV', 'WAVE'];
 
     /** Les modes de règlement d'un versement, dans le même esprit. */
     public const MODES_REGLEMENT = [
         'ESPECES' => 'Espèces — remises en main propre',
         'MOBILE_MONEY' => 'Mobile money — envoyées sur un téléphone',
+        'CHEQUE' => 'Chèque — tiré sur le compte en banque de l\'entreprise',
     ];
 
     /*

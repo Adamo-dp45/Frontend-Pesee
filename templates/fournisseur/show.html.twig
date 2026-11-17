@@ -195,7 +195,17 @@
                                     <twig:Table:Row>
                                         <twig:Table:Cell>{{ mouvement.createdAt ? mouvement.createdAt|date('d/m/Y') : '—' }}</twig:Table:Cell>
                                         <twig:Table:Cell>{{ mouvement.motif ?? mouvement.typeLibelle ?? '—' }}</twig:Table:Cell>
-                                        <twig:Table:Cell class="text-right tabular-nums">+ {{ mouvement.montant|number_format(0, ',', ' ') }} F</twig:Table:Cell>
+                                        {#
+                                            - LE SIGNE VIENT DU SENS, il n'est pas écrit en dur. Un
+                                              « + » fixe datait du temps où un compte ne faisait que se
+                                              remplir : depuis le retrait, il annoncerait un versement
+                                              reçu là où le planteur a repris son argent, avec un solde
+                                              qui baisse juste à côté.
+                                        #}
+                                        {% set debit = mouvement.sens|default('CREDIT') == 'DEBIT' %}
+                                        <twig:Table:Cell class="text-right tabular-nums {{ debit ? 'text-destructive' }}">
+                                            {{ debit ? '−' : '+' }} {{ mouvement.montant|number_format(0, ',', ' ') }} F
+                                        </twig:Table:Cell>
                                         <twig:Table:Cell class="text-right tabular-nums font-medium">{{ mouvement.soldeApres|number_format(0, ',', ' ') }} F</twig:Table:Cell>
                                     </twig:Table:Row>
                                 {% endfor %}
@@ -245,8 +255,10 @@
                                 {% set retenue = p.retenue|default(0) %}
                                 {% set paye = p.montantpaye|default(0) %}
                                 {% set payable = p.montantpayable|default(0) %}
-                                {# 'resteapayer' vient de l'API, qui décompte aussi ce qui est en vol : le recalculer ici donnerait un autre chiffre que le guichet #}
-                                {% set reste = p.resteapayer|default(payable - paye) %}
+                                {# Les restes viennent de l'API, qui décompte aussi ce qui est en vol : les recalculer ici donnerait un autre chiffre que le guichet #}
+                                {% set resteProduit = p.resteapayerproduit|default(0) %}
+                                {% set resteTransport = p.resteapayertransport|default(0) %}
+                                {% set reste = resteProduit + resteTransport %}
                                 <twig:Table:Row>
                                     <twig:Table:Cell>
                                         <a href="{{ path('pesee.voir', { id: p.id }) }}" class="font-medium underline-offset-4 hover:underline">
@@ -292,6 +304,14 @@
                                             <div class="text-xs text-muted-foreground">
                                                 {{ paye|number_format(0, ',', ' ') }} F versés · reste {{ reste|number_format(0, ',', ' ') }} F
                                             </div>
+                                        {% endif %}
+                                        {# Sur quoi il reste quelque chose à sortir : depuis qu'on règle les deux parts séparément, un reste global ne le dit plus #}
+                                        {% if resteProduit > 0 and resteTransport > 0 %}
+                                            <div class="text-xs text-muted-foreground">
+                                                récolte {{ resteProduit|number_format(0, ',', ' ') }} F · transport {{ resteTransport|number_format(0, ',', ' ') }} F
+                                            </div>
+                                        {% elseif resteTransport > 0 and resteProduit <= 0 %}
+                                            <div class="text-xs text-muted-foreground">le transport seul reste dû</div>
                                         {% endif %}
                                         {% endif %}
                                     </twig:Table:Cell>

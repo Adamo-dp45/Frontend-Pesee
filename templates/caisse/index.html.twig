@@ -7,8 +7,9 @@
         <div>
             <h1 class="text-2xl font-semibold tracking-tight">Caisse</h1>
             <p class="text-sm text-muted-foreground mt-1">
-                L'entreprise tient deux caisses — les espèces et le flotte mobile money — et en dote
-                celles de ses ponts bascules. Elles ne se convertissent pas l'une en l'autre.
+                L'entreprise tient trois caisses — les espèces, le flotte mobile money et le compte
+                en banque — et dote les deux premières chez ses ponts bascules ; la banque reste à
+                elle seule. Aucune ne se convertit en une autre.
             </p>
         </div>
         {% if rechargeable %}
@@ -21,9 +22,10 @@
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mb-6">
 {#
-            - Les deux caisses ont leur propre carte, et c'est tout l'objet de l'écran : leurs soldes
-              ne se remplacent pas. Un total confortable peut cacher un tiroir vide, et c'est ce
-              tiroir qui paie les planteurs sans téléphone.
+            - Chaque caisse a sa propre carte, et c'est tout l'objet de l'écran : leurs soldes ne se
+              remplacent pas. Un total confortable peut cacher un tiroir vide, et c'est ce tiroir
+              qui paie les planteurs sans téléphone. La banque n'a pas de carte au niveau des
+              postes : ils n'en tiennent pas.
         #}
         {% if caisse.soldeEntreprise is not null %}
             {{ include('tableau_de_bord/_kpi.html.twig', {
@@ -33,6 +35,14 @@
             {{ include('tableau_de_bord/_kpi.html.twig', {
                 titre: 'Entreprise — flotte', valeur: caisse.soldeEntrepriseNumerique|default(0), unite: 'F',
                 detail: 'pas encore attribué aux postes', icone: 'lucide:smartphone'
+            }) }}
+            {#
+                - La banque ne se dote pas à un poste, contrairement aux deux autres : c'est de là
+                  que partent les chèques, directement. D'où un détail qui dit autre chose.
+            #}
+            {{ include('tableau_de_bord/_kpi.html.twig', {
+                titre: 'Entreprise — banque', valeur: caisse.soldeEntrepriseBancaire|default(0), unite: 'F',
+                detail: 'les chèques y sont tirés', icone: 'lucide:landmark'
             }) }}
         {% endif %}
         {{ include('tableau_de_bord/_kpi.html.twig', {

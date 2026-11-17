@@ -6,7 +6,9 @@ export type ReseauMobile = 'ORANGE' | 'MTN' | 'MOOV' | 'WAVE'
 
 /* Les deux natures d'argent : les espèces du tiroir et le flotte mobile money. Elles ne se
    convertissent pas l'une en l'autre, et chacune tient sa propre chaîne de grand livre. */
-export type TypeCaisse = 'PHYSIQUE' | 'NUMERIQUE'
+/* 'BANCAIRE' n'existe qu'au niveau de l'ENTREPRISE : un pont bascule ne tient pas de carnet de
+   chèques. Le type ne sait pas l'exprimer — c'est 'TypeCaisse::celles()' qui le tient, côté API. */
+export type TypeCaisse = 'PHYSIQUE' | 'NUMERIQUE' | 'BANCAIRE'
 
 /* Les relations arrivent imbriquées, réduites aux champs utiles à l'affichage. */
 export interface SiteBref {
@@ -100,6 +102,9 @@ export interface Entreprise {
     email: string | null
     soldePhysique: number
     soldeNumerique: number
+    /* La banque, qui n'existe qu'ici : 'solde' cumule les TROIS, et le détail doit suivre sous
+       peine d'afficher un total qui n'est plus la somme de ses parts. */
+    soldeBancaire: number
     solde: number
     statut: 'ACTIVE' | 'DESACTIVEE'
     /* Compteurs calculés en SQL par l'API : la liste ne reçoit jamais les collections. */
@@ -112,23 +117,33 @@ export type StatutPaiement = 'EN_ATTENTE' | 'ENVOYE' | 'REUSSI' | 'ECHOUE' | 'AN
 
 /* Espèces ou mobile money. Le mode décide de la caisse qui se vide, de la nécessité d'un numéro,
    et du moment où le versement est confirmé : les espèces le sont d'emblée. */
-export type ModeReglement = 'ESPECES' | 'MOBILE_MONEY'
+export type ModeReglement = 'ESPECES' | 'MOBILE_MONEY' | 'CHEQUE'
 
 export interface Paiement {
     id: number
     reference: string
+    /* LE TOTAL, et sa ventilation. Un versement reste un mouvement d'argent, donc un montant :
+       la caisse, la passerelle et le grand livre ne voient que lui. Les deux parts disent ce
+       qu'il a réglé — la récolte, le transport, ou les deux d'un même geste. */
     montant: number
+    montantproduit: number
+    montanttransport: number
     statut: StatutPaiement
     modeReglement: ModeReglement
     modeReglementLibelle: string
     /* Nuls pour un règlement en espèces : des billets ne vont à aucun numéro. */
     numeroDestinataire: string | null
     reseau: ReseauMobile | null
+    /* Le numéro du chèque, pour ce mode seulement : c'est la seule référence qui permette le
+       rapprochement avec le relevé bancaire. */
+    numeroCheque: string | null
     messageErreur: string | null
     confirmeAt: string | null
     createdAt: string
     site: SiteBref | null
     fournisseur: { id: number; nomComplet: string } | null
+    /* NUL POUR UN RETRAIT D'ÉPARGNE : depuis le retrait, un versement n'est plus forcément
+       adossé à une pesée. L'écran doit le dire, sinon la ligne a l'air orpheline. */
     operation: { id: number; numticket: string | null } | null
 }
 
@@ -157,6 +172,36 @@ export interface DemandePrelevement {
     createdAt: string
     /* Le libellé du statut vient de l'API : les deux écrans ne peuvent pas diverger. */
     statutLibelle: string
+}
+
+/*
+    - La demande de retrait d'épargne. Elle a un état de plus que les autres, et il n'est pas dans
+      'statut' : une demande ACCORDÉE n'est pas finie, elle attend le guichet. C'est
+      'attenteDeVersement' qui le dit, et c'est la file de travail de l'opérateur.
+*/
+export interface DemandeRetrait {
+    id: number
+    montantDemande: number
+    /* Renseigné à l'accord seulement. Il peut être inférieur au demandé, jamais supérieur. */
+    montantAccorde: number | null
+    motif: string | null
+    motifRejet: string | null
+    statut: StatutDemande
+    /* L'épargne du planteur vient avec la demande : un montant réclamé ne se juge pas seul. Le
+       numéro et le réseau servent à pré-remplir le versement mobile au guichet. */
+    fournisseur: { id: number; nomComplet: string; soldeEpargne: number; contact1: string | null; reseau: string | null; motifNonPayable: string | null } | null
+    site: SiteBref | null
+    demandePar: UserBref | null
+    traitePar: UserBref | null
+    traiteAt: string | null
+    /* Accordée mais pas encore servie. Le nom vient du sérialiseur, qui n'accepte un groupe que
+       sur un getter — d'où 'getAttenteDeVersement()' côté API et non 'attendLeVersement()'. */
+    attenteDeVersement: boolean
+    /* Le versement qui l'a servie, ou null tant qu'elle attend le guichet. C'est lui qui
+       distingue une demande accordée d'une demande servie : le statut reste 'APPROUVEE' dans
+       les deux cas, parce que l'accord, lui, n'a pas changé. */
+    paiement: { createdAt: string } | null
+    createdAt: string
 }
 
 export interface DemandeSolde {

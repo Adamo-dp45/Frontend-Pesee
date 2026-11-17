@@ -72,9 +72,46 @@
                 </td>
             </tr>
         {% endif %}
+        {#
+            - CE QUE CE VERSEMENT A RÉGLÉ, quand il porte sur une pesée. La récolte et le transport
+              se règlent séparément : un total seul ne dit plus au planteur ce qu'il vient de
+              toucher, ni ce qui lui reste dû sur l'autre part.
+            - Une part à zéro ne s'imprime pas : ce zéro-là n'est pas un chiffre, c'est une absence.
+        #}
+        {% if paiement.operation %}
+            {% if (paiement.montantproduit|default(0)) > 0 %}
+                <tr>
+                    <td class="cle">Dont sur la récolte</td>
+                    <td class="valeur">{{ paiement.montantproduit|number_format(0, ',', ' ') }} F CFA</td>
+                </tr>
+            {% endif %}
+            {% if (paiement.montanttransport|default(0)) > 0 %}
+                <tr>
+                    <td class="cle">Dont sur le transport</td>
+                    <td class="valeur">{{ paiement.montanttransport|number_format(0, ',', ' ') }} F CFA</td>
+                </tr>
+            {% endif %}
+        {% endif %}
+        {#
+            - Le numéro du chèque figure sur le reçu : c'est par lui que le planteur et la banque
+              désignent la même opération, et il n'existe que pour ce mode.
+        #}
+        {% if paiement.numeroCheque %}
+            <tr>
+                <td class="cle">Numéro du chèque</td>
+                <td class="valeur">{{ paiement.numeroCheque }}</td>
+            </tr>
+        {% endif %}
+        {#
+            - Un versement n'est plus forcément adossé à une pesée : un retrait d'épargne n'en a
+              aucune. « Pesée réglée : — » sur le papier que le planteur emporte ne dit pas ce
+              qu'il vient de toucher ; le nommer, si.
+        #}
         <tr>
-            <td class="cle">Pesée réglée</td>
-            <td class="valeur">{{ paiement.operation.numticket ?? '—' }}</td>
+            <td class="cle">{{ paiement.operation ? 'Pesée réglée' : 'Objet' }}</td>
+            <td class="valeur">
+                {{ paiement.operation ? (paiement.operation.numticket ?? '—') : 'Retrait d\'épargne' }}
+            </td>
         </tr>
         <tr>
             <td class="cle">Engagé le</td>
@@ -98,7 +135,8 @@
 
     <div class="pied">
         Document émis le {{ "now"|date('d/m/Y à H:i') }}. En cas de contestation, communiquez la
-        référence ci-dessus : c'est elle qui identifie l'opération auprès de l'opérateur mobile.
+        référence ci-dessus : c'est elle qui identifie l'opération — et, pour un envoi mobile
+        money, auprès de l'opérateur lui-même.
     </div>
 </body>
 </html>

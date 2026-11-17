@@ -3542,6 +3542,11 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   text-transform: uppercase;
 }
 
+.italic:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  font-style: italic;
+}
+
 .tabular-nums:not(#\#):not(#\#):not(#\#):not(#\#) {
 
   --tw-numeric-spacing: tabular-nums;

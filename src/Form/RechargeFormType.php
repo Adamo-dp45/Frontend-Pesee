@@ -29,7 +29,7 @@ class RechargeFormType extends AbstractType
             */
             ->add('caisse', ChoiceType::class, [
                 'label' => 'Caisse à alimenter',
-                'help' => 'Les espèces et le flotte mobile money ne se convertissent pas l\'un en l\'autre.',
+                'help' => 'Les trois caisses ne se convertissent pas l\'une en l\'autre : la banque sert aux chèques, et elle ne se dote pas à un poste.',
                 'choices' => array_flip($options['caisses']),
                 'placeholder' => '— Choisir une caisse —',
                 'constraints' => [new NotNull(message: 'La caisse à alimenter est obligatoire')],

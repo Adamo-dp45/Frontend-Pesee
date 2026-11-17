@@ -71,7 +71,7 @@
             <tr>
                 <td>Reste à payer</td>
                 {# Le transport s'ajoute à ce que la caisse doit sortir : sans lui, ce document annonce moins que ce qui sera versé #}
-                <td class="valeur">{{ (totaux.montantdu + totaux.montanttransport|default(0) - totaux.montantpaye)|number_format(0, ',', ' ') }} F CFA</td>
+                <td class="valeur">{{ (totaux.montantdu + totaux.montanttransport|default(0) - totaux.retenue|default(0) - totaux.montantpaye)|number_format(0, ',', ' ') }} F CFA</td>
             </tr>
         {% endif %}
     </table>
