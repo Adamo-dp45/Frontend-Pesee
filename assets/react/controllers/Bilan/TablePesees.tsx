@@ -11,8 +11,14 @@ import { Pesee, StatutReglement } from '../../models/pesee.model'
     - La table du bilan. Elle ne décrit que les colonnes : le tri, les filtres et la pagination
       viennent de 'ServerDataTable', et l'état vit dans l'URL.
 
+    - UNE COLONNE PAR NOMBRE. Les montants étaient groupés sous « Montant », le transport et les
+      restes en lignes secondaires dessous : lisible pour une ligne, illisible pour en comparer
+      vingt-cinq. Le bilan est l'écran où l'on cherche une colonne, pas un paragraphe — quitte à
+      le faire défiler de côté.
+
     - Les données arrivent en props depuis le contrôleur Symfony, déjà filtrées et cloisonnées par
-      l'API. Ce composant ne fait aucun appel réseau.
+      l'API. Ce composant ne fait aucun appel réseau, et ne recalcule aucun montant : les restes
+      par part viennent de l'API, qui seule connaît la retenue, le versé et ce qui est en vol.
 
     - Seules quatre colonnes sont triables : celles que l'API expose à son 'OrderFilter'. Proposer
       une flèche sur les autres promettrait un tri qui retomberait silencieusement sur la date, ce
@@ -26,8 +32,16 @@ const REGLEMENT: Record<StatutReglement, { libelle: string; variant: 'default' |
     NON_PAYE: { libelle: 'Non payée', variant: 'outline' },
 }
 
-const nombre = (valeur: number | null, unite: string) =>
+/*
+    - UN ZÉRO N'EST PAS UNE ABSENCE. Un transport à zéro veut dire « ce planteur n'en touche pas »,
+      une récolte à zéro « ce produit n'est pas tarifé » : dans les deux cas il n'y a pas de
+      chiffre, et afficher « 0 F » le ferait passer pour un calcul.
+*/
+const nombre = (valeur: number | null | undefined, unite: string) =>
     valeur ? `${valeur.toLocaleString('fr-FR')} ${unite}` : '—'
+
+/* Là où le zéro est un RÉSULTAT — une pesée soldée reste à zéro, et c'est l'information. */
+const franc = (valeur: number | null | undefined) => `${(valeur ?? 0).toLocaleString('fr-FR')} F`
 
 type Ligne = Pesee & { url: string; urlPaiement: string | null }
 
@@ -40,13 +54,20 @@ interface Props {
     payable: boolean
     /* Les maps 'valeur => libellé' des listes déroulantes, bornées au périmètre par l'API */
     sites: Record<string, string>
+    produits: Record<string, string>
+    planteurs: Record<string, string>
     referentiels: Record<string, string[]>
 }
 
-export default function TablePesees({ items, meta, queryParams, sortMeta, payable, sites, referentiels }: Props) {
+export default function TablePesees({ items, meta, queryParams, sortMeta, payable, sites, produits, planteurs, referentiels }: Props) {
     const entete = entetesDepuis(sortMeta)
 
     const colonnes: ColumnDef<Ligne, unknown>[] = [
+        {
+            id: 'peseeAt2',
+            header: () => entete('peseeAt2', 'Date'),
+            cell: ({ row }) => <span className="whitespace-nowrap text-xs">{dateHeure(row.original.peseeAt2)}</span>,
+        },
         {
             id: 'numticket',
             header: () => entete('numticket', 'Ticket'),
@@ -56,15 +77,6 @@ export default function TablePesees({ items, meta, queryParams, sortMeta, payabl
                     {/* Un camion encore sur le pont n'a ni poids net ni montant : il faut que ça se voie */}
                     {row.original.statut === 'EN_COURS' && <div className="text-xs text-muted-foreground">sur le pont</div>}
                 </div>
-            ),
-        },
-        {
-            id: 'peseeAt2',
-            header: () => entete('peseeAt2', 'Date'),
-            cell: ({ row }) => (
-                <span className="whitespace-nowrap text-xs">
-                    {dateHeure(row.original.peseeAt2)}
-                </span>
             ),
         },
         {
@@ -92,7 +104,7 @@ export default function TablePesees({ items, meta, queryParams, sortMeta, payabl
             header: () => entete('poidsnet', 'Net', true),
             meta: { aDroite: true },
             cell: ({ row }) => (
-                <div>
+                <div className="whitespace-nowrap">
                     <div>{nombre(row.original.poidsnet, 'kg')}</div>
                     {/* Les deux passages sous le net : c'est ce qui permet de contester un poids */}
                     <div className="text-xs text-muted-foreground">
@@ -102,33 +114,111 @@ export default function TablePesees({ items, meta, queryParams, sortMeta, payabl
             ),
         },
         {
+            /* Le prix au kilo FIGÉ sur la pesée, avec d'où il vient. Deux pesées à 470 F sans cette
+               ligne sont indiscernables, et « pourquoi mon voisin touche 500 » n'a pas de réponse. */
+            id: 'prixunitaire',
+            header: 'Prix',
+            meta: { aDroite: true },
+            cell: ({ row }) => (
+                <div className="whitespace-nowrap">
+                    <div>{nombre(row.original.prixunitaire, 'F')}</div>
+                    {row.original.origineTarifLibelle && (
+                        <div className="text-xs text-muted-foreground">{row.original.origineTarifLibelle}</div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            /* La récolte SEULE, celle qu'imprime le ticket du planteur. Le transport ne s'y ajoute jamais. */
             id: 'montantdu',
-            header: () => entete('montantdu', 'Montant', true),
+            header: () => entete('montantdu', 'Récolte', true),
+            meta: { aDroite: true },
+            cell: ({ row }) => <span className="whitespace-nowrap">{nombre(row.original.montantdu, 'F')}</span>,
+        },
+        {
+            /* Payé EN PLUS, à ceux qui livrent eux-mêmes, et comment le barème l'a calculé. */
+            id: 'montanttransport',
+            header: 'Transport',
+            meta: { aDroite: true },
+            cell: ({ row }) => (
+                <div className="whitespace-nowrap">
+                    <div>{nombre(row.original.montanttransport, 'F')}</div>
+                    {/* Un barème qui ne peut rien donner le DIT, au lieu de figer un zéro muet */}
+                    {row.original.motifTransportIncalculable
+                        ? <div className="text-xs text-destructive">{row.original.motifTransportIncalculable}</div>
+                        : row.original.explicationTransport && (
+                            <div className="text-xs text-muted-foreground">{row.original.explicationTransport}</div>
+                        )}
+                </div>
+            ),
+        },
+        {
+            /* Ce qui part à l'épargne au lieu du guichet. Un tiret vaut pour « jamais arbitrée »
+               comme pour « arbitrée à taux nul » : dans les deux cas rien n'est retenu. */
+            id: 'retenue',
+            header: 'Retenue',
+            meta: { aDroite: true },
+            cell: ({ row }) => (
+                <span className="whitespace-nowrap">
+                    {row.original.retenue ? `− ${row.original.retenue.toLocaleString('fr-FR')} F` : '—'}
+                </span>
+            ),
+        },
+        {
+            /* Ce qu'on remet vraiment au guichet : récolte + transport − retenue. Il vaut zéro sur
+               une pesée dont l'épargne a tout absorbé, et ce zéro-là EST le résultat. */
+            id: 'montantpayable',
+            header: 'Payable',
             meta: { aDroite: true },
             cell: ({ row }) => {
-                const transport = row.original.montanttransport ?? 0
-                /* Les deux restes viennent de l'API : elle seule sait ce qui est déjà versé sur chaque part. */
+                /* Valorisée au sens du guichet : une pesée non tarifée paie quand même son transport. */
+                const valorisee = (row.original.montantdu ?? 0) > 0 || (row.original.montanttransport ?? 0) > 0
+
+                return (
+                    <span className="whitespace-nowrap font-medium">
+                        {valorisee ? franc(row.original.montantpayable) : '—'}
+                    </span>
+                )
+            },
+        },
+        {
+            /* Le seul montant CONFIRMÉ par la passerelle : ce qui est en vol n'y est pas. */
+            id: 'montantpaye',
+            header: 'Versé',
+            meta: { aDroite: true },
+            cell: ({ row }) => (
+                <div className="whitespace-nowrap">
+                    <div>{nombre(row.original.montantpaye, 'F')}</div>
+                    {/* Ce qui a quitté la caisse sans réponse : sans cette ligne, on croit pouvoir réengager la totalité */}
+                    {(row.original.montantenvol ?? 0) > 0 && (
+                        <div className="text-xs text-muted-foreground">
+                            {nombre(row.original.montantenvol, 'F')} en vol
+                        </div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            id: 'reste',
+            header: 'Reste',
+            meta: { aDroite: true },
+            cell: ({ row }) => {
+                const valorisee = (row.original.montantdu ?? 0) > 0 || (row.original.montanttransport ?? 0) > 0
                 const resteProduit = row.original.resteapayerproduit ?? 0
                 const resteTransport = row.original.resteapayertransport ?? 0
 
                 return (
-                    <div>
-                        <div>{nombre(row.original.montantdu, 'F')}</div>
-                        {/* Le transport se lit à côté de la récolte, jamais fondu dedans : le planteur a un ticket qui annonce la récolte seule */}
-                        {transport > 0 && (
-                            <div className="text-xs text-muted-foreground">+ {nombre(transport, 'F')} de transport</div>
-                        )}
-                        {/* Le reste PAR PART : depuis qu'on règle l'une sans l'autre, un reste unique ne dit plus sur quoi il porte */}
-                        {(row.original.montantpaye ?? 0) > 0 && (
+                    <div className="whitespace-nowrap">
+                        <div>{valorisee ? franc(resteProduit + resteTransport) : '—'}</div>
+                        {/* SUR QUOI il reste à sortir : depuis que les deux parts se règlent séparément,
+                            un reste global ne dit plus si c'est la récolte ou le carburant qui attend. */}
+                        {resteProduit > 0 && resteTransport > 0 ? (
                             <div className="text-xs text-muted-foreground">
-                                {resteProduit + resteTransport === 0
-                                    ? 'rien à verser'
-                                    : [
-                                        resteProduit > 0 ? `récolte ${nombre(resteProduit, 'F')}` : null,
-                                        resteTransport > 0 ? `transport ${nombre(resteTransport, 'F')}` : null,
-                                    ].filter(Boolean).join(' · ')}
+                                récolte {resteProduit.toLocaleString('fr-FR')} · transport {resteTransport.toLocaleString('fr-FR')}
                             </div>
-                        )}
+                        ) : resteTransport > 0 && resteProduit <= 0 ? (
+                            <div className="text-xs text-muted-foreground">transport seul</div>
+                        ) : null}
                     </div>
                 )
             },
@@ -164,9 +254,9 @@ export default function TablePesees({ items, meta, queryParams, sortMeta, payabl
     ]
 
     /*
-        - Les valeurs des listes déroulantes viennent de '/api/stats/referentiels' : ce sont celles
-          RÉELLEMENT rencontrées dans les pesées du périmètre. Un transporteur qui n'est jamais passé
-          n'a aucune raison d'apparaître.
+        - Les valeurs des listes déroulantes libres viennent de '/api/stats/referentiels' : ce sont
+          celles RÉELLEMENT rencontrées dans les pesées du périmètre. Un transporteur qui n'est
+          jamais passé n'a aucune raison d'apparaître.
     */
     const libre = (nom: string, label: string): ServerTableFilter => ({
         type: 'select',
@@ -175,9 +265,20 @@ export default function TablePesees({ items, meta, queryParams, sortMeta, payabl
         options: (referentiels[nom] ?? []).map(v => ({ value: v, label: v })),
     })
 
+    /* Les référentiels qui sont des ENTITÉS, eux, arrivent par leur propre ressource : on filtre sur
+       l'identifiant, pas sur un libellé, et deux planteurs homonymes restent deux planteurs. */
+    const entite = (nom: string, label: string, options: Record<string, string>): ServerTableFilter => ({
+        type: 'select',
+        name: nom,
+        label,
+        options: Object.entries(options).map(([valeur, libelle]) => ({ value: valeur, label: libelle })),
+    })
+
     const filtres: ServerTableFilter[] = [
         { type: 'text', name: 'recherche', label: 'Rechercher', placeholder: 'Numéro de ticket…' },
-        { type: 'select', name: 'site', label: 'Tous les ponts bascules', options: Object.entries(sites).map(([valeur, libelle]) => ({ value: valeur, label: libelle })) },
+        entite('site', 'Tous les ponts bascules', sites),
+        entite('produit', 'Tous les produits', produits),
+        entite('fournisseur', 'Tous les planteurs', planteurs),
         {
             type: 'select',
             name: 'statutReglement',
@@ -186,6 +287,8 @@ export default function TablePesees({ items, meta, queryParams, sortMeta, payabl
                 { label: 'Non payée', value: 'NON_PAYE' },
                 { label: 'Partielle', value: 'PARTIEL' },
                 { label: 'Soldée', value: 'SOLDE' },
+                // Tout est parti sur l'épargne : ni un impayé, ni un solde, et elle manquait à la liste
+                { label: 'Retenue', value: 'RETENU' },
             ],
         },
         libre('mouvement', 'Toutes les opérations'),

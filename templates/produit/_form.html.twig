@@ -11,9 +11,6 @@
                 {{ form_row(form.libelle) }}
                 {{ form_row(form.codeproduit) }}
                 {{ form_row(form.prix) }}
-                {% if form.site is defined %}
-                    {{ form_row(form.site) }}
-                {% endif %}
                 {% if form.actif is defined %}
                     {{ form_row(form.actif) }}
                 {% endif %}

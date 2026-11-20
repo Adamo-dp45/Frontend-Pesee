@@ -24,10 +24,34 @@ export interface Pesee {
     immatriculation: string | null
     chauffeur: string | null
     client: string | null
+    /* Le numéro de la pesée CHEZ LE POSTE, renvoyé tel quel dans l'accusé de synchronisation.
+       Une chaîne et non un entier : c'est la clé de rapprochement, et la reformater la casserait. */
+    refDesktop: string | null
+    /* LES CHAMPS LIBRES de l'écran de pesage : du texte tapé au poste, sans règle métier
+       derrière. Ce sont eux que le bilan propose en listes déroulantes, et ces listes ne
+       contiennent que ce qui a déjà été saisi quelque part. */
+    mouvement: string | null
+    destination: string | null
+    provenance: string | null
+    transporteur: string | null
+    remorque: string | null
+    peseur: string | null
+    contactPl: string | null
+    conteneur: string | null
+    plomb: string | null
     poids1: number | null
     poids2: number | null
+    /* Le poids du chargement AVANT tare, quand le poste le distingue du net. Il reste nul tant que
+       le camion n'est pas ressorti, comme 'poids2' : c'est le panneau PESEE EN ATTENTE. */
+    poidsbrut: number | null
     poidsnet: number | null
     prixunitaire: number | null
+    /* D'où vient ce prix, déjà traduit par l'API : « Tarif du planteur », « Tarif de sa catégorie »… */
+    origineTarifLibelle: string | null
+    /* Comment le transport a été calculé : « Forfait », « 15 F le kilo », « de 20 à 50 km (35 km) ». */
+    explicationTransport: string | null
+    /* Pourquoi il est resté à zéro alors qu'un barème existe, ou null. */
+    motifTransportIncalculable: string | null
     montantdu: number | null
     /* Le transport payé EN PLUS de la récolte, aux planteurs qui la livrent eux-mêmes. 'montantdu'
        reste la valeur de la récolte seule : les deux ne s'additionnent que dans le payable. */
@@ -72,4 +96,14 @@ export interface Pesee {
        l'écran de versement doit pouvoir ouvrir une part et fermer l'autre, chacune avec sa raison. */
     motifNonPayableProduit: string | null
     motifNonPayableTransport: string | null
+    /* QUAND LE POSTE L'A ENVOYÉE, et c'est autre chose que la date de pesée : une barrière coupée
+       du réseau remonte ses pesées des heures plus tard, parfois le lendemain. Nulle pour une
+       pesée saisie sur le web. */
+    syncAt: string | null
+    createdAt: string
+    /* LES LIBELLÉS VIENNENT DE L'API, qui porte déjà la traduction de chaque état. Un
+       dictionnaire recopié ici serait un second énoncé de la même règle, et le jour où un
+       état changerait de nom, l'un des deux le dirait encore à l'ancienne. */
+    statutLibelle: string
+    statutReglementLibelle: string
 }

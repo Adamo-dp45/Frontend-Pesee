@@ -1,0 +1,277 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Tarifs{% endblock %}
+
+{% block body %}
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight">Tarifs</h1>
+            <p class="text-sm text-muted-foreground mt-1">
+                Ce qu'un planteur touche au kilo se décide à trois étages : son tarif propre l'emporte
+                sur celui de sa catégorie, qui l'emporte sur le prix du produit. Les trois se règlent ici.
+            </p>
+        </div>
+    </div>
+
+    {#
+        - LE TROISIÈME ÉTAGE, en lecture : le prix du produit s'applique à qui n'a rien de
+          particulier. Il se change sur la fiche du produit, qui porte le reste de ce qu'on en sait
+          — son code, son état, le nombre de pesées qui s'y réfèrent.
+        - Un produit SANS PRIX est rappelé en rouge : ses pesées sortent à zéro franc, rien ne les
+          refuse et rien ne les signale. C'est le seul endroit où ça saute aux yeux.
+    #}
+    <twig:Card class="mb-6">
+        <twig:Card:Header>
+            <twig:Card:Title>Prix des produits</twig:Card:Title>
+            <twig:Card:Description>
+                Ce que vaut chaque produit pour qui n'a ni tarif propre ni tarif de catégorie.
+                {{ produitModifiable ? 'Il se change sur la fiche du produit.' : 'Lecture seule pour vous.' }}
+            </twig:Card:Description>
+        </twig:Card:Header>
+        <twig:Card:Content class="p-0">
+            <div class="overflow-x-auto">
+                <twig:Table>
+                    <twig:Table:Header>
+                        <twig:Table:Row>
+                            <twig:Table:Head>Produit</twig:Table:Head>
+                            <twig:Table:Head class="text-right">Prix au kilo</twig:Table:Head>
+                            <twig:Table:Head class="text-right">Pesées</twig:Table:Head>
+                            <twig:Table:Head></twig:Table:Head>
+                        </twig:Table:Row>
+                    </twig:Table:Header>
+                    <twig:Table:Body>
+                        {% for produit in produits %}
+                            <twig:Table:Row>
+                                <twig:Table:Cell class="font-medium">{{ produit.libelle }}</twig:Table:Cell>
+                                <twig:Table:Cell class="text-right tabular-nums whitespace-nowrap">
+                                    {% if produit.prix > 0 %}
+                                        {{ produit.prix|number_format(0, ',', ' ') }} F
+                                    {% else %}
+                                        <span class="text-destructive">aucun prix</span>
+                                    {% endif %}
+                                </twig:Table:Cell>
+                                <twig:Table:Cell class="text-right tabular-nums text-muted-foreground">
+                                    {{ produit.peseesCount|default(0)|number_format(0, ',', ' ') }}
+                                </twig:Table:Cell>
+                                {#
+                                    - « Changer » mène au FORMULAIRE, pas à la fiche : c'est le geste
+                                      qu'on vient faire ici, et passer par la fiche ajoutait un clic
+                                      pour rien. Qui n'a pas le droit va à la fiche, qui lui montre
+                                      le prix sans lui promettre de le changer.
+                                #}
+                                <twig:Table:Cell class="text-right">
+                                    {% if produitModifiable %}
+                                        <a href="{{ path('produit.edit', { id: produit.id }) }}" class="text-sm underline-offset-4 hover:underline">Changer</a>
+                                    {% else %}
+                                        <a href="{{ path('produit.show', { id: produit.id }) }}" class="text-sm underline-offset-4 hover:underline">Ouvrir</a>
+                                    {% endif %}
+                                </twig:Table:Cell>
+                            </twig:Table:Row>
+                        {% else %}
+                            <twig:Table:Row>
+                                <twig:Table:Cell colspan="4" class="text-center text-muted-foreground py-8">
+                                    Aucun produit au référentiel
+                                </twig:Table:Cell>
+                            </twig:Table:Row>
+                        {% endfor %}
+                    </twig:Table:Body>
+                </twig:Table>
+            </div>
+        </twig:Card:Content>
+    </twig:Card>
+
+    {#
+        - LE DEUXIÈME ÉTAGE : une grille par catégorie. C'est celui qui porte le travail — une case
+          vaut pour tous les planteurs de la classe, sur tous les postes, et chaque case
+          revalorise des pesées.
+    #}
+    <twig:Card class="mb-6">
+        <twig:Card:Header>
+            <twig:Card:Title>Tarifs par catégorie</twig:Card:Title>
+            <twig:Card:Description>
+                Une grille par classe de planteurs. Elle l'emporte sur le prix du produit, et cède
+                devant un tarif propre. {{ categorieModifiable ? '' : 'Lecture seule pour vous.' }}
+            </twig:Card:Description>
+        </twig:Card:Header>
+        <twig:Card:Content class="p-0">
+            <div class="overflow-x-auto">
+                <twig:Table>
+                    <twig:Table:Header>
+                        <twig:Table:Row>
+                            <twig:Table:Head>Catégorie</twig:Table:Head>
+                            <twig:Table:Head class="text-right">Planteurs</twig:Table:Head>
+                            {#
+                                - UNE COLONNE PAR PRODUIT. C'est la comparaison qu'on vient faire :
+                                  ce que chaque classe touche sur la même culture. En lignes
+                                  séparées, il fallait relire trois paragraphes pour comparer deux
+                                  prix.
+                            #}
+                            {% for produit in produits %}
+                                <twig:Table:Head class="text-right whitespace-nowrap">{{ produit.libelle }}</twig:Table:Head>
+                            {% endfor %}
+                            <twig:Table:Head>Tarif transport</twig:Table:Head>
+                            <twig:Table:Head></twig:Table:Head>
+                        </twig:Table:Row>
+                    </twig:Table:Header>
+                    <twig:Table:Body>
+                        {% for categorie in categories %}
+                            <twig:Table:Row>
+                                <twig:Table:Cell class="font-medium">{{ categorie.libelle }}</twig:Table:Cell>
+                                {#
+                                    - Le nombre de planteurs dit la PORTÉE de la grille : une case
+                                      changée sur une catégorie de deux cents planteurs n'a aucun
+                                      chemin de retour une fois les pesées arbitrées.
+                                #}
+                                <twig:Table:Cell class="text-right tabular-nums">{{ categorie.planteursCount|default(0) }}</twig:Table:Cell>
+                                {#
+                                    - La grille, indexée par produit. Une case ABSENTE n'est pas une
+                                      case à zéro : elle fait retomber sur le prix du produit, rappelé
+                                      en gris. Les confondre afficherait des pesées à néant.
+                                #}
+                                {#
+                                    - On cherche la ligne DANS la boucle des produits, sans construire
+                                      de table intermédiaire : un '{% set %}' posé à l'intérieur d'une
+                                      boucle Twig ne survit PAS à sa fermeture. La grille se vidait
+                                      donc entre les deux boucles, et toutes les catégories
+                                      affichaient le prix du produit — un chiffre plausible, et faux.
+                                #}
+                                {% for produit in produits %}
+                                    {% set ligne = categorie.tarifs|default([])|filter(tarif => tarif.produit.id == produit.id) %}
+                                    {% set sien = ligne is empty ? 0 : (ligne|first).prix %}
+                                    <twig:Table:Cell class="text-right tabular-nums whitespace-nowrap">
+                                        {% if sien > 0 %}
+                                            <span class="font-medium">{{ sien|number_format(0, ',', ' ') }} F</span>
+                                        {% elseif produit.prix > 0 %}
+                                            <span class="text-muted-foreground" title="Prix du produit : aucun tarif pour cette catégorie">
+                                                {{ produit.prix|number_format(0, ',', ' ') }} F
+                                            </span>
+                                        {% else %}
+                                            <span class="text-destructive">—</span>
+                                        {% endif %}
+                                    </twig:Table:Cell>
+                                {% endfor %}
+                                <twig:Table:Cell class="text-muted-foreground">
+                                    {{ categorie.baremeTransport.libelle|default('—') }}
+                                </twig:Table:Cell>
+                                <twig:Table:Cell class="text-right">
+                                    <a href="{{ path('tarif.categorie', { id: categorie.id }) }}" class="text-sm underline-offset-4 hover:underline">
+                                        {{ categorieModifiable ? 'Saisir sa grille' : 'Voir sa grille' }}
+                                    </a>
+                                </twig:Table:Cell>
+                            </twig:Table:Row>
+                        {% else %}
+                            <twig:Table:Row>
+                                <twig:Table:Cell colspan="{{ produits|length + 4 }}" class="text-center text-muted-foreground py-8">
+                                    Aucune catégorie. Tous les planteurs sont payés au prix du produit.
+                                </twig:Table:Cell>
+                            </twig:Table:Row>
+                        {% endfor %}
+                    </twig:Table:Body>
+                </twig:Table>
+            </div>
+        </twig:Card:Content>
+    </twig:Card>
+
+    {#
+        - LE PREMIER ÉTAGE : le tarif d'un planteur, à lui seul. C'est l'exception, pas la règle —
+          trente tarifs identiques saisis planteur par planteur sont une catégorie qui manquait.
+        - UN CHOIX, PAS UNE LISTE. L'API ne publie nulle part qui a déjà un tarif propre ; dresser
+          la liste des planteurs tarifés demanderait d'ouvrir chaque fiche. On ouvre donc celle
+          qu'on vient voir, et c'est elle qui dit ce qu'il touche.
+    #}
+    <twig:Card>
+        <twig:Card:Header>
+            <twig:Card:Title>Tarifs par planteur</twig:Card:Title>
+            <twig:Card:Description>
+                Le dernier mot : il l'emporte sur le tarif de sa catégorie. Réservé aux cas négociés
+                à part — pour une règle qui vaut pour plusieurs, c'est une catégorie qu'il faut.
+            </twig:Card:Description>
+        </twig:Card:Header>
+        <twig:Card:Content class="p-0">
+            {#
+                - LES TARIFS PROPRES EN VIGUEUR, un par ligne. Leur NOMBRE est le signal : trente
+                  tarifs identiques saisis planteur par planteur sont une classe qu'on n'a pas
+                  créée, et c'est la seule lecture qui le montre.
+                - Ce qu'il toucherait SANS ce tarif n'est pas recalculé ici : la résolution à trois
+                  sauts est une règle métier, et la refaire dans un gabarit, c'est accepter qu'elle
+                  diverge. Elle s'affiche sur sa grille, sous chaque case, où l'API la résout.
+            #}
+            <div class="overflow-x-auto">
+                <twig:Table>
+                    <twig:Table:Header>
+                        <twig:Table:Row>
+                            <twig:Table:Head>Planteur</twig:Table:Head>
+                            <twig:Table:Head>Catégorie</twig:Table:Head>
+                            <twig:Table:Head>Produit</twig:Table:Head>
+                            <twig:Table:Head class="text-right">Son tarif</twig:Table:Head>
+                            <twig:Table:Head></twig:Table:Head>
+                        </twig:Table:Row>
+                    </twig:Table:Header>
+                    <twig:Table:Body>
+                        {% for planteur in tarifes|default([]) %}
+                            {% for tarif in planteur.tarifs|default([]) %}
+                                {#
+                                    - 'loop' est capturé AVANT d'entrer dans le composant : un
+                                      composant Twig ouvre un nouveau contexte, et la variable de
+                                      boucle n'y existe plus. L'erreur ne se voit qu'au rendu.
+                                #}
+                                {% set premier = loop.first %}
+                                <twig:Table:Row>
+                                    {# Le nom une seule fois : trois lignes du même planteur se lisent comme un bloc #}
+                                    <twig:Table:Cell class="font-medium">{{ premier ? planteur.nomComplet : '' }}</twig:Table:Cell>
+                                    <twig:Table:Cell class="text-muted-foreground">
+                                        {{ premier ? (planteur.categorie.libelle|default('Sans catégorie')) : '' }}
+                                    </twig:Table:Cell>
+                                    <twig:Table:Cell>{{ tarif.produit.libelle }}</twig:Table:Cell>
+                                    <twig:Table:Cell class="text-right tabular-nums whitespace-nowrap font-medium">
+                                        {{ tarif.prix|number_format(0, ',', ' ') }} F
+                                    </twig:Table:Cell>
+                                    <twig:Table:Cell class="text-right">
+                                        {% if premier %}
+                                            <a href="{{ path('tarif.planteur', { id: planteur.id }) }}" class="text-sm underline-offset-4 hover:underline">
+                                                {{ planteurModifiable ? 'Saisir ses tarifs' : 'Voir ses tarifs' }}
+                                            </a>
+                                        {% endif %}
+                                    </twig:Table:Cell>
+                                </twig:Table:Row>
+                            {% endfor %}
+                        {% else %}
+                            <twig:Table:Row>
+                                <twig:Table:Cell colspan="5" class="text-center text-muted-foreground py-8">
+                                    Aucun planteur tarifé à part : tout le monde suit sa catégorie ou le prix du produit
+                                </twig:Table:Cell>
+                            </twig:Table:Row>
+                        {% endfor %}
+                    </twig:Table:Body>
+                </twig:Table>
+            </div>
+
+            <div class="border-t border-border p-6">
+            {#
+                - En GET et sans jeton : cet envoi ne modifie rien, il ouvre une page. Le contrôleur
+                  lit le planteur choisi et redirige sur sa grille, puis oublie le paramètre.
+            #}
+            <form method="get" action="{{ path('tarif.index') }}" class="flex flex-wrap items-end gap-3">
+                <div class="min-w-64">
+                    <twig:Label for="planteur" class="text-xs">Planteur</twig:Label>
+                    <select id="planteur" name="planteur" required
+                            class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                        <option value="">Choisir un planteur…</option>
+                        {% for id, nom in planteurs %}
+                            <option value="{{ id }}">{{ nom }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <twig:Button type="submit" size="sm">
+                    <twig:ux:icon name="lucide:arrow-right" class="size-4" />
+                    {{ planteurModifiable ? 'Saisir ses tarifs' : 'Voir ses tarifs' }}
+                </twig:Button>
+            </form>
+
+            {% if planteurs is empty %}
+                <p class="mt-3 text-sm text-muted-foreground">Aucun planteur dans votre périmètre.</p>
+            {% endif %}
+            </div>
+        </twig:Card:Content>
+    </twig:Card>
+{% endblock %}

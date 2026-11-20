@@ -1,0 +1,24 @@
+{#
+    - Le partiel partagé par 'new' et 'edit' : un seul endroit où la mise en page du formulaire est
+      décrite, et une variable '{{ button }}' pour le libellé du bouton.
+    - Ni entreprise ni tarifs : la première se déduit du compte, les seconds se saisissent d'un bloc
+      sur la fiche, parce qu'ils revalorisent des pesées et doivent s'annoncer avant.
+#}
+<twig:Card>
+    <twig:Card:Content class="pt-6">
+        {{ form_start(form) }}
+            {{ form_errors(form) }}
+
+            <div class="grid grid-cols-1 gap-4">
+                {{ form_row(form.libelle) }}
+                {{ form_row(form.baremeTransport) }}
+                {{ form_row(form.description) }}
+            </div>
+
+            <div class="mt-6 flex items-center justify-end gap-3 border-t border-border pt-4">
+                <a href="{{ path('categorie.index') }}" class="btn btn-secondary">Annuler</a>
+                <button class="btn btn-primary">{{ button }}</button>
+            </div>
+        {{ form_end(form) }}
+    </twig:Card:Content>
+</twig:Card>

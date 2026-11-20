@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Domain\Helper\ApiExceptionHandlerHelper;
 use App\Domain\Helper\ApiHelper;
+use App\Domain\Helper\GrilleTarifaireHelper;
 use App\Domain\Helper\TableHelper;
 use App\Form\FournisseurFormType;
 use App\Security\Exception\ApiException;
@@ -20,15 +21,22 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class FournisseurController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */
-    private const TRIS = ['codefournisseur', 'nom', 'prixtransport', 'createdAt'];
+    private const TRIS = ['codefournisseur', 'nom', 'distanceKm', 'createdAt'];
 
     /* 'clé du formulaire' => 'filtre de l'API'. */
-    private const FILTRES = ['recherche' => 'recherche', 'site' => 'site', 'statut' => 'statut'];
+    private const FILTRES = [
+        'recherche' => 'recherche',
+        'site' => 'site',
+        'statut' => 'statut',
+        'categorie' => 'categorie',
+        'sansTransport' => 'sansTransport',
+    ];
 
 
     public function __construct(
         private readonly ApiHelper $api,
         private readonly TableHelper $table,
+        private readonly GrilleTarifaireHelper $grille,
         private readonly ApiExceptionHandlerHelper $apiExceptionHandler
     )
     {
@@ -48,7 +56,9 @@ final class FournisseurController extends GestionController
         ], $donnees['items']);
 
         return $this->render('fournisseur/index.html.twig', $donnees + [
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
+            'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),
+            /* La catégorie décide du prix ET du transport : savoir qui est dedans se demande depuis ici */
+            'categories' => $this->options($this->api->all('/api/categorie_fournisseurs'), 'libelle'),
             'modifiable' => $this->isGranted('FOURNISSEUR_MODIFIER'),
             'supprimable' => $this->isGranted('FOURNISSEUR_SUPPRIMER'), // L'opérateur renseigne les numéros, il ne met pas à la corbeille
         ]);
@@ -59,13 +69,15 @@ final class FournisseurController extends GestionController
           d'avance permet de renseigner tout de suite son numéro mobile money : sans lui, la
           première pesée s'enregistre mais le versement est refusé.
     */
-    #[IsGranted('FOURNISSEUR_CREER')] // L'opérateur en fait partie : c'est lui qui a le planteur en face de lui
+    #[IsGranted('FOURNISSEUR_CREER')] // À l'administrateur seul : le planteur appartient à l'entreprise, pas à la barrière où il se présente
     #[Route('/nouveau', name: 'new', methods: ['GET', 'POST'])]
     public function new(Request $request): Response
     {
         $form = $this->createForm(FournisseurFormType::class, null, [
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
+            'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),
             'reseaux' => self::RESEAUX,
+            'categories' => $this->options($this->api->all('/api/categorie_fournisseurs'), 'libelle'),
+            'baremes' => $this->options($this->api->all('/api/bareme_transports'), 'libelle'),
             'creation' => true,
         ]);
         $form->handleRequest($request);
@@ -74,9 +86,11 @@ final class FournisseurController extends GestionController
             $saisie = $form->getData();
 
             try {
-                $this->api->post('/api/fournisseurs', array_diff_key($saisie, ['site' => null]) + [
+                $this->api->post('/api/fournisseurs', array_diff_key($saisie, ['site' => null, 'categorie' => null, 'baremeTransport' => null]) + [
                     'statut' => 'ACTIF',
                     'site' => '/api/sites/' . $saisie['site'], // Relation en IRI
+                    'categorie' => $this->iri('categorie_fournisseurs', $saisie['categorie'] ?? null),
+                    'baremeTransport' => $this->iri('bareme_transports', $saisie['baremeTransport'] ?? null),
                 ]);
 
                 $this->addFlash('success', 'Planteur créé.');
@@ -119,8 +133,22 @@ final class FournisseurController extends GestionController
                 'order[createdAt]' => 'desc',
                 'order[id]' => 'desc', // Départage les écritures de la même seconde, sans quoi le relevé ne se chaîne plus
             ]),
-            // Pour la liste déroulante d'ouverture. Le prix est dans le libellé : c'est lui qui borne le taux
-            'produits' => $this->produitsTarifes((int) ($fournisseur['site']['id'] ?? 0)),
+            /*
+                - CE QU'IL TOUCHE, PAS CE QUE VAUT LE PRODUIT. Les deux ont cessé d'être le même
+                  nombre avec les catégories : la liste annonçait « Hévéa — 400 F » comme borne du
+                  taux alors que l'API en acceptait 449. L'API résout, le web affiche.
+            */
+            'produits' => $this->grille->produitsTarifes($id),
+            /*
+                - SA GRILLE PROPRE, une ligne par produit de l'entreprise. Tarifée ou non : ce sont
+                  les cases VIDES qu'on vient regarder, celles où il est payé au tarif de sa
+                  catégorie ou au prix du produit sans qu'on l'ait décidé pour lui.
+
+                - EN LECTURE SEULE DEPUIS QUE LA SAISIE A SON ÉCRAN. Elle se trouvait ici, entre son
+                  épargne et ses dernières pesées : pour tarifer trois planteurs il fallait savoir
+                  qu'une grille dormait au bas de chaque fiche.
+            */
+            'lignes' => $this->grille->lignesPlanteur($id),
         ]);
     }
 
@@ -172,13 +200,24 @@ final class FournisseurController extends GestionController
             'contact1' => $fournisseur['contact1'] ?? null,
             'contact2' => $fournisseur['contact2'] ?? null,
             'reseau' => $fournisseur['reseau'] ?? null,
-            'prixtransport' => $fournisseur['prixtransport'] ?? null, // Champ vidé = on ne lui paie pas de transport
-        ], ['reseaux' => self::RESEAUX]);
+            'baremeTransport' => $fournisseur['baremeTransport']['id'] ?? null, // Champ vidé = il suit sa catégorie, ou rien
+            'distanceKm' => $fournisseur['distanceKm'] ?? null,
+            'categorie' => $fournisseur['categorie']['id'] ?? null, // Champ vidé = il revient au prix du produit
+        ], [
+            'reseaux' => self::RESEAUX,
+            'categories' => $this->options($this->api->all('/api/categorie_fournisseurs'), 'libelle'),
+            'baremes' => $this->options($this->api->all('/api/bareme_transports'), 'libelle'),
+        ]);
         $form->handleRequest($request);
 
         if($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->api->patch('/api/fournisseurs/' . $id, $form->getData());
+                $saisie = $form->getData();
+
+                $this->api->patch('/api/fournisseurs/' . $id, array_diff_key($saisie, ['categorie' => null, 'baremeTransport' => null]) + [
+                    'categorie' => $this->iri('categorie_fournisseurs', $saisie['categorie'] ?? null),
+                    'baremeTransport' => $this->iri('bareme_transports', $saisie['baremeTransport'] ?? null),
+                ]);
 
                 $this->addFlash('success', 'Planteur enregistré.');
 
@@ -195,6 +234,7 @@ final class FournisseurController extends GestionController
             'form' => $form,
         ], new Response(status: $form->isSubmitted() && !$form->isValid() ? self::EN_ERREUR : Response::HTTP_OK));
     }
+
 
     /*
         - Suppression logique : le planteur sort des écrans mais reste en base. Ses pesées et
@@ -221,33 +261,13 @@ final class FournisseurController extends GestionController
     }
 
     /*
-        - Les produits sur lesquels un prélèvement peut s'ouvrir, LE PRIX DANS LE LIBELLÉ : c'est lui
-          qui borne le taux, et le cacher reviendrait à faire deviner l'administrateur puis à le
-          faire refuser par l'API.
-
-        - DU PONT BASCULE DU PLANTEUR, et de lui seul. Les référentiels sont locaux : « Cacao »
-          existe une fois par poste, avec son propre prix. Un administrateur voit tous les sites, et
-          sans ce filtre la liste lui proposait le café de Gagnoa sur un planteur de Soubré — que
-          l'API refuse, mais trop tard.
-
-        - Les produits non tarifés sont écartés pour la même raison : l'API les refuse — leurs pesées
-          ne valent rien, un prélèvement dessus ne mettrait jamais un franc de côté.
+        - L'identifiant choisi devient une IRI, et une case vide devient 'null' — c'est ainsi qu'on
+          RETIRE un planteur de sa catégorie ou de son barème. Le laisser à zéro ferait chercher
+          l'élément 0, et l'API répondrait « introuvable » là où l'utilisateur a simplement vidé
+          une case.
     */
-    /** @return array<int, string> */
-    private function produitsTarifes(int $site): array
+    private function iri(string $ressource, mixed $choix): ?string
     {
-        $options = [];
-
-        foreach($this->api->collection('/api/produits', ['site' => $site, 'itemsPerPage' => 200]) as $produit) {
-            $prix = (int) ($produit['prix'] ?? 0);
-
-            if($prix <= 0) {
-                continue;
-            }
-
-            $options[(int) $produit['id']] = sprintf('%s — %s F le kilo', (string) $produit['libelle'], number_format($prix, 0, ',', ' '));
-        }
-
-        return $options;
+        return $choix === null || $choix === '' ? null : '/api/' . $ressource . '/' . (int) $choix;
     }
 }

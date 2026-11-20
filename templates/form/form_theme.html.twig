@@ -82,8 +82,21 @@
         {%- set attr = attr|merge({ class: (attr.class|default('') ~ ' ' ~ classes)|trim }) -%}
     {%- endif -%}
     <select {{ block('widget_attributes') }} {% if multiple %}multiple="multiple"{% endif %}>
+        {#
+            - « AUCUN » EST UN CHOIX QUAND LE CHAMP EST FACULTATIF, et il doit rester cliquable.
+              L'option était TOUJOURS 'disabled' : le navigateur sautait alors sur la première
+              option valide, et un champ qu'on n'avait pas touché repartait avec une valeur que
+              personne n'avait choisie — une catégorie créée sans regarder le champ « barème »
+              héritait du premier barème de la liste, et tous ses planteurs avec elle. Aucune
+              erreur, aucune alerte : la valeur fausse est parfaitement plausible.
+            - On ne la désactive donc que sur un champ OBLIGATOIRE, où elle n'est qu'une invite ;
+              et on la sélectionne dès que la valeur est vide, pour que le champ s'ouvre sur elle.
+            - La comparaison est explicite plutôt que 'is empty' : ce test rend vrai pour '0', et un
+              choix dont la valeur est « 0 » se verrait alors remplacé par le vide.
+        #}
         {% if placeholder is not none %}
-            <option value=""{% if required and value is empty %} selected{% endif %} disabled>
+            {%- set valeurVide = value is null or (value is iterable ? value|length == 0 : value == '') -%}
+            <option value=""{% if valeurVide %} selected{% endif %}{% if required %} disabled{% endif %}>
                 {{ placeholder|trans({}, translation_domain) }}
             </option>
         {% endif %}

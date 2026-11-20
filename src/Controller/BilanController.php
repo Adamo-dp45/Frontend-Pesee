@@ -3,11 +3,11 @@
 namespace App\Controller;
 
 use App\Domain\Builder\TableQueryBuilder;
+use App\Domain\Export\Etat;
 use App\Domain\Helper\ApiHelper;
 use App\Domain\Helper\Periode;
 use App\Domain\Helper\TableHelper;
 use App\Domain\Service\ExportService;
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -17,15 +17,15 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
     - La page Bilan : la liste filtrable des pesées, et ses exports.
 
     - Les filtres reprennent ceux de l'écran « BILAN STANDARD » du logiciel de pesée, pour que les
-      utilisateurs retrouvent ce qu'ils connaissent. S'y ajoute le pont bascule, qui n'existe pas
-      côté poste puisque chacun ne voit que le sien.
+      utilisateurs retrouvent ce qu'ils connaissent. S'y ajoutent le pont bascule, le produit et le
+      planteur, qui n'existent pas comme filtres côté poste — chacun n'y voit que sa barrière.
 
     - L'état de la page vit dans l'URL, pas dans du JavaScript : un filtre appliqué se partage par
       copier-coller, se met en favori, et le bouton retour du navigateur fonctionne.
 */
 #[Route('/bilan', name: 'bilan.')]
 #[IsGranted('IS_AUTHENTICATED_FULLY')]
-final class BilanController extends AbstractController
+final class BilanController extends GestionController
 {
     /*
         - Liste blanche des tris, calquée sur l'`OrderFilter` de la ressource. Laisser passer un tri inconnu ferait répondre l'API en erreur, ou pire, l'ignorerait en laissant croire au classement demandé.
@@ -49,6 +49,33 @@ final class BilanController extends AbstractController
         'produit' => 'produit',
         'fournisseur' => 'fournisseur',
         'statutReglement' => 'statutReglement',
+    ];
+
+    /*
+        - LES DEUX BILANS D'ARGENT ont leurs propres listes, et c'est voulu : un versement n'a ni
+          ticket ni pont de pesée, un mouvement de caisse n'a même pas de planteur. Partager les
+          constantes des pesées aurait envoyé à l'API des filtres qu'elle ignore en silence — et un
+          filtre ignoré rend une liste entière là où l'écran promet une sélection.
+    */
+    private const TRIS_VERSEMENTS = ['createdAt', 'montant'];
+
+    private const FILTRES_VERSEMENTS = [
+        'recherche' => 'reference', // C'est elle qu'on relit sur un reçu
+        'statut' => 'statut',
+        'mode' => 'modeReglement',
+        'site' => 'site',
+        'fournisseur' => 'fournisseur',
+    ];
+
+    private const TRIS_CAISSES = ['createdAt', 'montant'];
+
+    /* 'mouvement' et non 'sens' : ce dernier porte déjà le sens du TRI, et les confondre vide la liste. */
+    private const FILTRES_CAISSES = [
+        'compte' => 'compte',
+        'caisse' => 'caisse',
+        'mouvement' => 'sens',
+        'type' => 'type',
+        'site' => 'site',
     ];
 
     public function __construct(
@@ -102,7 +129,18 @@ final class BilanController extends AbstractController
             // Les totaux ne portent QUE la période : un agrégat filtré ligne à ligne ne serait plus un total
             'production' => $this->api->item('/api/stats/production', $periode->versParametres()),
             'referentiels' => $this->api->item('/api/stats/referentiels'),
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100])),
+            'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),
+            /*
+                - Les deux référentiels qui manquaient aux listes déroulantes. Le contrôleur relayait
+                  déjà 'produit' et 'fournisseur' à l'API, mais aucun écran ne les proposait : le
+                  filtre existait et restait inatteignable.
+
+                - 'all()' et non 'collection()' : l'API plafonne une page à cent lignes et tronque en
+                  SILENCE au-delà. Le cent unième planteur manquerait à la liste sans qu'aucune
+                  erreur ne le dise, et le filtrer deviendrait impossible depuis cet écran.
+            */
+            'produits' => $this->options($this->api->all('/api/produits'), 'libelle'),
+            'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomComplet'),
             'payable' => $this->isGranted('PAIEMENT_PAYER'),
         ]);
     }
@@ -117,18 +155,23 @@ final class BilanController extends AbstractController
     {
         $periode = Periode::depuis($request);
 
-        return $this->export->excel($this->requete($request, $periode), $periode);
+        return $this->export->excel(Etat::pesees(), $this->requete($request, $periode), $periode);
     }
 
+    /*
+        - UN SEUL ÉTAT IMPRIMÉ, et il est valorisé. Le poste en propose deux — « Imprimer » et
+          « Imprimer avec gain » — et le web les avait repris tels quels, avec un paramètre 'gain'
+          dans l'URL. Deux boutons côte à côte dont l'un est un sous-ensemble de l'autre posent une
+          question à laquelle personne n'a de raison de répondre, et le document sans montants ne
+          servait aucun usage que l'export Excel ne couvre déjà.
+    */
     #[Route('/export.pdf', name: 'export_pdf', methods: ['GET'])]
     #[IsGranted('OPERATION_VOIR')]
     public function exportPdf(Request $request): Response
     {
         $periode = Periode::depuis($request);
-        // « Imprimer » ou « Imprimer avec gain », comme sur le poste
-        $avecMontants = $request->query->getBoolean('gain');
 
-        return $this->export->pdf($this->requete($request, $periode), $periode, $avecMontants);
+        return $this->export->pdf(Etat::pesees(), $this->requete($request, $periode), $periode);
     }
 
     /** Les paramètres d'API du résultat filtré, identiques à ceux de la liste. */
@@ -147,15 +190,151 @@ final class BilanController extends AbstractController
         ];
     }
 
-    /** @return array<int, string> 'id du site' => 'libellé', pour le filtre déroulant */
-    private function options(array $sites): array
+    /*
+        - LE BILAN DES VERSEMENTS. Ce que le bilan des pesées ne dit pas : il montre ce qu'on DOIT,
+          pas ce qui est SORTI. Les deux ne se recoupent pas — un retrait d'épargne sort de la
+          caisse sans qu'aucune pesée ne le porte.
+
+        - Les totaux viennent de l'API, agrégés par la base. Les recomposer en additionnant les
+          lignes affichées donnerait un chiffre faux dès la cent-unième : une page est plafonnée,
+          et la troncature est muette.
+    */
+    #[Route('/versements', name: 'versements', methods: ['GET'])]
+    #[IsGranted('PAIEMENT_VOIR')]
+    public function versements(Request $request): Response
     {
-        $options = [];
+        $periode = Periode::depuis($request);
 
-        foreach($sites as $site) {
-            $options[(int) $site['id']] = (string) $site['libellesite'];
-        }
+        $donnees = $this->table->handleRelated(
+            '/api/paiements',
+            $request->query->all(),
+            $this->bornesCreation($periode),
+            self::FILTRES_VERSEMENTS,
+            self::TRIS_VERSEMENTS
+        );
 
-        return $options;
+        /* Chaque ligne porte ses URL, composées ici : React n'en fabrique aucune, le routeur reste la seule source des chemins. */
+        $donnees['items'] = array_map(fn(array $paiement): array => $paiement + [
+            'urlPesee' => isset($paiement['operation']['id'])
+                ? $this->generateUrl('pesee.voir', ['id' => $paiement['operation']['id']])
+                : null,
+            'urlRecu' => $this->generateUrl('paiement.recu', ['id' => $paiement['id']]),
+        ], $donnees['items']);
+
+        return $this->render('bilan/versements.html.twig', $donnees + [
+            'periode' => $periode,
+            'bilan' => $this->api->item('/api/stats/paiements', $periode->versParametres()),
+            'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),
+            /*
+                - LE PLANTEUR, le filtre qui manquait le plus : « combien a-t-on versé à celui-ci
+                  ce mois-ci » est la question qu'on pose au guichet, et il fallait jusqu'ici lire
+                  la liste entière à l'œil. Le contrôleur relayait déjà 'fournisseur' à l'API.
+
+                - 'all()' et non 'collection()' : l'API plafonne une page à cent lignes et tronque
+                  en SILENCE. Le cent unième planteur manquerait à la liste sans qu'une erreur ne
+                  le dise, et le filtrer deviendrait impossible depuis cet écran.
+            */
+            'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomComplet'),
+        ]);
+    }
+
+    /*
+        - LE BILAN DES CAISSES : des FLUX, pas des soldes. Ce que la caisse contient aujourd'hui se
+          lit sur l'écran Caisse ; ici on regarde ce qui est entré et sorti sur une période, et par
+          quoi.
+
+        - Une dotation y apparaît deux fois, une par compte : elle sort de l'entreprise et entre
+          dans le poste. C'est exact — rien ne traverse d'une caisse à l'autre sans deux écritures.
+    */
+    #[Route('/caisses', name: 'caisses', methods: ['GET'])]
+    #[IsGranted('MOUVEMENTCAISSE_VOIR')]
+    public function caisses(Request $request): Response
+    {
+        $periode = Periode::depuis($request);
+
+        $donnees = $this->table->handleRelated(
+            '/api/mouvement_caisses',
+            $request->query->all(),
+            $this->bornesCreation($periode),
+            self::FILTRES_CAISSES,
+            self::TRIS_CAISSES
+        );
+
+        return $this->render('bilan/caisses.html.twig', $donnees + [
+            'periode' => $periode,
+            'bilan' => $this->api->item('/api/stats/caisses', $periode->versParametres()),
+            'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),
+        ]);
+    }
+
+
+    /*
+        - Les mêmes bornes, mais sur la date de CRÉATION : un versement et un mouvement de caisse
+          n'ont pas de date de pesée. La période d'un bilan d'argent est celle où l'argent a bougé.
+
+        @return array<string, string>
+     */
+    private function bornesCreation(Periode $periode): array
+    {
+        return [
+            'createdAt[after]' => $periode->du,
+            'createdAt[before]' => $periode->au . ' 23:59:59',
+        ];
+    }
+
+    /*
+        - LES EXPORTS DES DEUX BILANS D'ARGENT. Même mécanique que celui des pesées : ils
+          repaginent l'API et sortent tout le résultat filtré, pas la page affichée, et ils
+          reçoivent EXACTEMENT les paramètres de la liste — un export ne peut pas diverger de ce
+          qui est à l'écran.
+    */
+    #[Route('/versements/export.xlsx', name: 'versements_excel', methods: ['GET'])]
+    #[IsGranted('PAIEMENT_VOIR')]
+    public function versementsExcel(Request $request): Response
+    {
+        $periode = Periode::depuis($request);
+
+        return $this->export->excel(Etat::versements(), $this->requeteVersements($request, $periode), $periode);
+    }
+
+    #[Route('/versements/export.pdf', name: 'versements_pdf', methods: ['GET'])]
+    #[IsGranted('PAIEMENT_VOIR')]
+    public function versementsPdf(Request $request): Response
+    {
+        $periode = Periode::depuis($request);
+
+        return $this->export->pdf(Etat::versements(), $this->requeteVersements($request, $periode), $periode);
+    }
+
+    #[Route('/caisses/export.xlsx', name: 'caisses_excel', methods: ['GET'])]
+    #[IsGranted('MOUVEMENTCAISSE_VOIR')]
+    public function caissesExcel(Request $request): Response
+    {
+        $periode = Periode::depuis($request);
+
+        return $this->export->excel(Etat::caisses(), $this->requeteCaisses($request, $periode), $periode);
+    }
+
+    #[Route('/caisses/export.pdf', name: 'caisses_pdf', methods: ['GET'])]
+    #[IsGranted('MOUVEMENTCAISSE_VOIR')]
+    public function caissesPdf(Request $request): Response
+    {
+        $periode = Periode::depuis($request);
+
+        return $this->export->pdf(Etat::caisses(), $this->requeteCaisses($request, $periode), $periode);
+    }
+
+    /** @return array<string, mixed> */
+    private function requeteVersements(Request $request, Periode $periode): array
+    {
+        return $this->tableQuery->buildParams($request->query->all(), self::FILTRES_VERSEMENTS, self::TRIS_VERSEMENTS)
+            + $this->bornesCreation($periode);
+    }
+
+    /** @return array<string, mixed> */
+    private function requeteCaisses(Request $request, Periode $periode): array
+    {
+        return $this->tableQuery->buildParams($request->query->all(), self::FILTRES_CAISSES, self::TRIS_CAISSES)
+            + $this->bornesCreation($periode);
     }
 }

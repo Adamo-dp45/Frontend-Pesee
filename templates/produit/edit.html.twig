@@ -9,8 +9,8 @@
         </a>
         <h1 class="mt-2 text-2xl font-semibold tracking-tight">{{ produit.libelle }}</h1>
         <p class="mt-1 text-sm text-muted-foreground">
-            {# Le pont bascule n'est pas modifiable : le déplacer détacherait les pesées de leur référentiel local #}
-            {{ produit.site.libellesite ?? 'Aucun pont bascule' }}
+            {# Dit la portée avant la saisie : le prix ne vise pas un poste, il les vise tous #}
+            Le prix saisi ici vaut sur tous les ponts bascules de l'entreprise.
         </p>
     </div>
 

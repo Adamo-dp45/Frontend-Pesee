@@ -19,15 +19,16 @@ interface Props {
     meta: ServerMeta
     queryParams: Record<string, string>
     sortMeta: SortMeta
-    /* Faux pour un agent, qui supervise sans tarifer */
+    /* Faux pour un agent comme pour un opérateur : le référentiel se lit à tous les postes, il ne s'écrit qu'au siège */
     modifiable: boolean
     supprimable: boolean
     /* La map 'id => libellé' que rend 'GestionController::options()' */
     sites: Record<string, string>
+    categories: Record<string, string>
     jeton: string
 }
 
-export default function TableFournisseurs({ items, meta, queryParams, sortMeta, modifiable, supprimable, sites, jeton }: Props) {
+export default function TableFournisseurs({ items, meta, queryParams, sortMeta, modifiable, supprimable, sites, categories, jeton }: Props) {
     const entete = entetesDepuis(sortMeta)
 
     const colonnes: ColumnDef<Ligne, unknown>[] = [
@@ -53,6 +54,18 @@ export default function TableFournisseurs({ items, meta, queryParams, sortMeta, 
             ),
         },
         {
+            id: 'categorie',
+            header: 'Catégorie',
+            /*
+                - « Aucune » n'est pas une donnée manquante : c'est le cas de la quasi-totalité des
+                  planteurs, payés au prix du produit. Un tiret laisserait croire à un oubli de
+                  saisie, et la colonne existe justement pour qu'on repère qui est classé.
+            */
+            cell: ({ row }) => row.original.categorie
+                ? <span>{row.original.categorie.libelle}</span>
+                : <span className="text-xs text-muted-foreground">Aucune</span>,
+        },
+        {
             id: 'paiement',
             header: 'Paiement',
             /* 'motifNonPayable' est calculé par l'API : les deux écrans ne peuvent pas diverger sur qui est payable. */
@@ -67,13 +80,35 @@ export default function TableFournisseurs({ items, meta, queryParams, sortMeta, 
                 ),
         },
         {
-            id: 'prixtransport',
-            header: () => entete('prixtransport', 'Transport', true),
-            meta: { aDroite: true },
-            // Payé EN PLUS de la récolte : l'afficher évite de chercher pourquoi ce planteur touche plus que ce que vaut sa pesée
-            cell: ({ row }) => row.original.prixtransport
-                ? montant(row.original.prixtransport)
-                : <span className="text-muted-foreground">—</span>,
+            id: 'transport',
+            header: 'Transport',
+            /*
+                - Payé EN PLUS de la récolte : l'afficher évite de chercher pourquoi ce planteur
+                  touche plus que ce que vaut sa pesée.
+
+                - LE BARÈME, PAS UN MONTANT, parce qu'il n'y a plus de montant unique : un forfait,
+                  un prix au kilo et une tranche ne se comparent pas. Et la DISTANCE apparaît sous
+                  lui, parce qu'elle décide du montant dès que le barème est par tranches — une
+                  distance manquante est le seul cas où un barème ne paie rien.
+
+                - 'transportApplique' et NON 'baremeTransport' : le second ne porte que le barème
+                  propre du planteur, et la colonne annonçait « Aucun » à ceux que leur catégorie
+                  règle déjà. L'API résout les deux sauts, l'écran n'en refait aucun.
+            */
+            cell: ({ row }) => row.original.transportApplique
+                ? (
+                    <div>
+                        <div>{row.original.transportApplique}</div>
+                        {row.original.distanceKm !== null && (
+                            <div className="text-xs text-muted-foreground">{row.original.distanceKm} km</div>
+                        )}
+                        {/* Un barème qui ne paie rien faute de distance : le seul cas où « il en a un » ne suffit pas */}
+                        {row.original.motifTransportIndisponible && (
+                            <div className="text-xs text-destructive">Sans distance : rien n'est payé</div>
+                        )}
+                    </div>
+                )
+                : <span className="text-muted-foreground">Aucun</span>,
         },
         {
             id: 'statut',
@@ -122,6 +157,8 @@ export default function TableFournisseurs({ items, meta, queryParams, sortMeta, 
     const filtres: ServerTableFilter[] = [
         { type: 'text', name: 'recherche', label: 'Rechercher', placeholder: 'Nom ou code…' },
         { type: 'select', name: 'site', label: 'Tous les ponts bascules', options: Object.entries(sites).map(([valeur, libelle]) => ({ value: valeur, label: libelle })) },
+        /* Une catégorie décide du prix de la récolte ET du transport : « qui est dedans ? » se pose dès qu'on y touche */
+        { type: 'select', name: 'categorie', label: 'Toutes les catégories', options: Object.entries(categories).map(([valeur, libelle]) => ({ value: valeur, label: libelle })) },
         {
             type: 'select',
             name: 'statut',
@@ -129,6 +166,23 @@ export default function TableFournisseurs({ items, meta, queryParams, sortMeta, 
             options: [
                 { label: 'Actif', value: 'ACTIF' },
                 { label: 'Suspendu', value: 'SUSPENDU' },
+            ],
+        },
+        /*
+            - « ON NE LUI PAIE PAS DE TRANSPORT » ET « ON A OUBLIÉ DE LUI EN METTRE UN » donnent
+              la même ligne : aucun barème. Le premier est le cas de la plupart des planteurs,
+              le second coûte de l'argent à quelqu'un. Seul un humain peut les séparer, et ce
+              filtre est le seul endroit où on lui pose la question.
+            - L'API tient compte du barème de la catégorie : un planteur réglé par la sienne ne
+              remonte pas ici.
+        */
+        {
+            type: 'select',
+            name: 'sansTransport',
+            label: 'Avec et sans transport',
+            options: [
+                { label: 'Aucun transport', value: '1' },
+                { label: 'Transport réglé', value: '0' },
             ],
         },
     ]

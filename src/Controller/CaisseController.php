@@ -4,7 +4,6 @@ namespace App\Controller;
 
 use App\Domain\Helper\ApiHelper;
 use App\Domain\Helper\ApiExceptionHandlerHelper;
-use App\Domain\Helper\TableHelper;
 use App\Form\RechargeFormType;
 use App\Security\Exception\ApiException;
 use Symfony\Component\HttpFoundation\Request;
@@ -30,31 +29,33 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('IS_AUTHENTICATED_FULLY')]
 final class CaisseController extends GestionController
 {
-    /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */
-    private const TRIS = ['createdAt', 'montant'];
-
-    /*
-        - 'clé du formulaire' => 'filtre de l'API'. Le filtre entrées/sorties s'appelle 'mouvement' et non 'sens' : ce dernier porte déjà le sens du TRI. Les confondre faisait qu'un clic sur un en-tête envoyait 'sens=desc' à l'API, qui l'attend en CREDIT ou DEBIT — et la liste se vidait.
-    */
-    private const FILTRES = ['compte' => 'compte', 'caisse' => 'caisse', 'mouvement' => 'sens', 'site' => 'site'];
-
     public function __construct(
         private readonly ApiHelper $api,
-        private readonly TableHelper $table,
         private readonly ApiExceptionHandlerHelper $apiExceptionHandler
     )
     {
     }
 
+    /*
+        - LA TRÉSORERIE : CE QU'ON A, et rien d'autre. Les soldes de l'entreprise, ceux de chaque
+          poste, ce qui est immobilisé, ce qu'on doit aux planteurs — et les deux gestes qui
+          déplacent ces soldes, recharger et doter.
+
+        - LE GRAND LIVRE A QUITTÉ CET ÉCRAN pour le bilan des caisses. Il y était affiché une
+          seconde fois, sans période et sans totaux, alors que le bilan le porte avec les deux.
+          Deux listes de la même ressource côte à côte finissent par ne plus filtrer pareil, et
+          celui qui lit la mauvaise n'a aucun moyen de s'en apercevoir.
+
+        - Ce qu'il reste ici tient en une phrase : des SOLDES, pas des flux. Un poste peut n'avoir
+          rien reçu du mois et avoir le tiroir plein ; la période ne veut rien dire sur cet écran,
+          et c'est pour ça qu'il n'en a pas.
+    */
     #[Route('', name: 'index', methods: ['GET'])]
     #[IsGranted('MOUVEMENTCAISSE_VOIR')]
-    public function index(Request $request): Response
+    public function index(): Response
     {
-        $donnees = $this->table->handleIndex('/api/mouvement_caisses', $request->query->all(), self::FILTRES, self::TRIS);
-
-        return $this->render('caisse/index.html.twig', $donnees + [
+        return $this->render('caisse/index.html.twig', [
             'caisse' => $this->api->item('/api/stats/caisse'),
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
             'rechargeable' => $this->isGranted('ENTREPRISE_RECHARGER'),
             // Doter part de la fiche du poste : sans le droit, la colonne n'y mène que pour consulter
             'dotable' => $this->isGranted('SITE_ATTRIBUER'),

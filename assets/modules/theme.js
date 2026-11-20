@@ -9,8 +9,8 @@
       Enregistrer la couleur obtenue plutôt que le choix ferait perdre « système » au premier
       changement : on ne saurait plus distinguer « il a demandé sombre » de « son système l'était ».
 
-    - Attention au partage avec le script du '<head>' de 'base.html.twig' : lui aussi lit cette clé,
-      et avant le premier rendu, pour éviter le flash blanc. Les deux lectures doivent donner le
+    - Attention au partage avec 'templates/partials/_theme.html.twig', dans le '<head>' : il lit cette clé
+      avant le premier rendu, pour éviter le flash blanc. Les deux lectures doivent donner le
       même résultat — une clé absente et 'system' valent toutes deux « suivre le système ».
 */
 

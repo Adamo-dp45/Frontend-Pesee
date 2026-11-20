@@ -13,8 +13,27 @@
     padding: 1.5rem;
 }
 
+/*
+    - LA MARGE BASSE EST PORTÉE PAR L'ENFANT, pas par '.content'. Le padding bas d'un conteneur qui
+      DÉFILE est rogné en fin de course par plusieurs navigateurs — la dernière carte se retrouve
+      collée au bord. Cette marge-ci défile avec le contenu, et tient donc partout.
+    - Sur grand écran aussi : la fenêtre y est plus haute, mais un tableau de bilan la dépasse de
+      toute façon, et la dernière ligne finissait au ras du bord — la plus importante sur un écran
+      trié du plus récent au plus ancien.
+*/
 .content-inner {
     max-width: 1400px;
     margin: 0 auto;
+    margin-bottom: 2rem;
     width: 100%;
+}
+
+/*
+    - Plus généreuse sur mobile, et 'env(safe-area-inset-bottom)' dégage en plus la barre de geste
+      des téléphones sans bouton — sous laquelle le contenu passe sans qu'on puisse l'y déloger.
+*/
+@media(max-width:768px){
+    .content-inner {
+        margin-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+    }
 }

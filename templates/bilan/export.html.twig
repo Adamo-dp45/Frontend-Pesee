@@ -1,4 +1,9 @@
-{# Gabarit du PDF. Rendu par Dompdf, qui ne comprend ni Tailwind ni CSS moderne : styles en ligne. #}
+{#
+    - Gabarit des TROIS états imprimés : pesées, versements, caisses. Rendu par Dompdf, qui ne
+      comprend ni Tailwind ni CSS moderne : styles en ligne.
+    - Il ne sait rien du domaine. Les colonnes, les valeurs et le pied lui arrivent tout faits de
+      'Etat' — un quatrième état n'aura pas de gabarit à écrire.
+#}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -19,10 +24,10 @@
     </style>
 </head>
 <body>
-    <h1>Bilan des pesées</h1>
+    <h1>{{ titre }}</h1>
     <p class="sous-titre">
         Du {{ periode.du|date('d/m/Y') }} au {{ periode.au|date('d/m/Y') }}
-        — {{ totaux.nbPesees|number_format(0, ',', ' ') }} pesée(s)
+        — {{ nbLignes|number_format(0, ',', ' ') }} ligne(s)
         — édité le {{ 'now'|date('d/m/Y à H:i') }}
     </p>
 
@@ -44,36 +49,22 @@
                         </td>
                     {% endfor %}
                 </tr>
+            {% else %}
+                <tr>
+                    <td colspan="{{ colonnes|length }}">Aucune ligne sur la période</td>
+                </tr>
             {% endfor %}
         </tbody>
     </table>
 
+    {# Le pied arrive déjà mis en forme : c'est l'état qui sait ce qui s'additionne et ce qui ne s'additionne pas. #}
     <table class="totaux">
-        <tr>
-            <td>Poids net total</td>
-            <td class="valeur">{{ totaux.poidsnet|number_format(0, ',', ' ') }} kg</td>
-        </tr>
-        {% if avecMontants %}
+        {% for total in totaux %}
             <tr>
-                <td>Montant dû</td>
-                <td class="valeur">{{ totaux.montantdu|number_format(0, ',', ' ') }} F CFA</td>
+                <td>{{ total.libelle }}</td>
+                <td class="valeur">{{ total.valeur }}</td>
             </tr>
-            {% if totaux.montanttransport|default(0) > 0 %}
-                <tr>
-                    <td>Transport</td>
-                    <td class="valeur">{{ totaux.montanttransport|number_format(0, ',', ' ') }} F CFA</td>
-                </tr>
-            {% endif %}
-            <tr>
-                <td>Montant versé</td>
-                <td class="valeur">{{ totaux.montantpaye|number_format(0, ',', ' ') }} F CFA</td>
-            </tr>
-            <tr>
-                <td>Reste à payer</td>
-                {# Le transport s'ajoute à ce que la caisse doit sortir : sans lui, ce document annonce moins que ce qui sera versé #}
-                <td class="valeur">{{ (totaux.montantdu + totaux.montanttransport|default(0) - totaux.retenue|default(0) - totaux.montantpaye)|number_format(0, ',', ' ') }} F CFA</td>
-            </tr>
-        {% endif %}
+        {% endfor %}
     </table>
 </body>
 </html>

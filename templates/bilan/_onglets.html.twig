@@ -1,0 +1,32 @@
+{#
+    - La navigation entre les trois bilans : ce qui a été pesé, ce qui a été versé, ce qui a bougé
+      en caisse.
+
+    - Elle emporte la PÉRIODE. Sans elle, passer d'un bilan à l'autre ramènerait au mois en cours :
+      on comparerait deux périodes différentes en croyant comparer deux chiffres, et rien à l'écran
+      ne le dirait.
+
+    - Chaque onglet suit son droit. Un opérateur ne voit pas le grand livre, et un onglet qui mène
+      à un refus est pire qu'un onglet absent.
+#}
+{% set onglets = [
+    { route: 'bilan.index', libelle: 'Pesées', icone: 'lucide:scale', droit: 'OPERATION_VOIR' },
+    { route: 'bilan.versements', libelle: 'Versements', icone: 'lucide:hand-coins', droit: 'PAIEMENT_VOIR' },
+    { route: 'bilan.caisses', libelle: 'Grand livre', icone: 'lucide:book-open', droit: 'MOUVEMENTCAISSE_VOIR' },
+] %}
+
+<div class="flex flex-wrap items-center gap-2 mb-6">
+    {% for onglet in onglets %}
+        {% if is_granted(onglet.droit) %}
+            <twig:Button
+                as="a"
+                href="{{ path(onglet.route, periode.versParametres) }}"
+                size="sm"
+                variant="{{ app.current_route == onglet.route ? 'default' : 'outline' }}"
+            >
+                <twig:ux:icon name="{{ onglet.icone }}" class="size-4" />
+                {{ onglet.libelle }}
+            </twig:Button>
+        {% endif %}
+    {% endfor %}
+</div>

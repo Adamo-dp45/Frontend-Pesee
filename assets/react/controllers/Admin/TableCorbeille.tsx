@@ -35,8 +35,15 @@ export default function TableCorbeille({ items, meta, queryParams, entreprises, 
             cell: ({ row }) => (
                 <div>
                     <div className="font-medium">{row.original.libelle}</div>
-                    {/* D'où il venait : sans cela, deux « Hévéa » de deux postes se confondent */}
-                    <div className="text-xs text-muted-foreground">{texte(row.original.contexte)}</div>
+                    {/*
+                        - D'où il venait, QUAND ça le distingue : deux « Kouassi » de deux postes se
+                          confondraient sans cette ligne. Un produit, lui, n'a plus de poste — la
+                          colonne « Client » dit déjà tout, et un '—' ici se lirait comme une donnée
+                          manquante plutôt que comme « rien à ajouter ».
+                    */}
+                    {row.original.contexte && (
+                        <div className="text-xs text-muted-foreground">{row.original.contexte}</div>
+                    )}
                 </div>
             ),
         },

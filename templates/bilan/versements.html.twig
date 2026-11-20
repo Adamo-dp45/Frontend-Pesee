@@ -1,0 +1,186 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Versements{% endblock %}
+
+{% set totaux = bilan.totaux|default({}) %}
+
+{# Les critères courants, reportés dans les liens d'export : un export doit sortir EXACTEMENT ce qui est à l'écran. #}
+{% set criteres = queryParams|merge(periode.versParametres) %}
+
+{% block body %}
+    {{ include('bilan/_onglets.html.twig') }}
+
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight">Versements</h1>
+            <p class="text-sm text-muted-foreground mt-1">Ce qui est sorti vers les planteurs — {{ periode.libelle }}</p>
+        </div>
+
+        <div class="flex flex-wrap items-end gap-2">
+            {# Les critères courants repartent en champs cachés : changer la période ne doit pas effacer le filtre qu'on venait de poser. #}
+            <form method="get" class="flex flex-wrap items-end gap-2">
+                {% for cle, valeur in queryParams %}
+                    {% if cle not in ['du', 'au', 'page'] and valeur is not iterable %}
+                        <input type="hidden" name="{{ cle }}" value="{{ valeur }}">
+                    {% endif %}
+                {% endfor %}
+                <div>
+                    <twig:Label for="du" class="text-xs">Du</twig:Label>
+                    <twig:Input type="date" id="du" name="du" value="{{ periode.du }}" class="h-9" />
+                </div>
+                <div>
+                    <twig:Label for="au" class="text-xs">Au</twig:Label>
+                    <twig:Input type="date" id="au" name="au" value="{{ periode.au }}" class="h-9" />
+                </div>
+                <twig:Button type="submit" variant="outline" size="sm">Appliquer</twig:Button>
+            </form>
+
+            <twig:Button as="a" href="{{ path('bilan.versements_excel', criteres) }}" variant="outline" size="sm">
+                <twig:ux:icon name="lucide:file-spreadsheet" class="size-4" />
+                Exporter en Excel
+            </twig:Button>
+            <twig:Button as="a" href="{{ path('bilan.versements_pdf', criteres) }}" target="_blank" size="sm">
+                <twig:ux:icon name="lucide:printer" class="size-4" />
+                Imprimer
+            </twig:Button>
+        </div>
+    </div>
+
+    {#
+        - QUATRE CHIFFRES QUI NE S'ADDITIONNENT PAS. Le versé a changé de main ; l'en-vol a quitté
+          la caisse sans réponse de la passerelle et peut encore revenir ; le remboursé est revenu.
+          Un total unique les mélangerait et serait faux dans les deux sens à la fois.
+        - Les retraits d'épargne sont une PART du versé, pas une quatrième colonne qui s'y ajoute :
+          ce sont les versements sans pesée, rappelés ici parce qu'ils ne doivent rien à une récolte.
+    #}
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+        {{ include('tableau_de_bord/_kpi.html.twig', {
+            titre: 'Versé aux planteurs', valeur: totaux.montantVerse|default(0), unite: 'F',
+            detail: (totaux.nbVersements|default(0))|number_format(0, ',', ' ') ~ ' versement(s) confirmé(s)',
+            icone: 'lucide:hand-coins'
+        }) }}
+        {{ include('tableau_de_bord/_kpi.html.twig', {
+            titre: 'En vol', valeur: totaux.montantEnVol|default(0), unite: 'F',
+            detail: (totaux.nbEnVol|default(0))|number_format(0, ',', ' ') ~ ' sans réponse de la passerelle',
+            icone: 'lucide:send'
+        }) }}
+        {{ include('tableau_de_bord/_kpi.html.twig', {
+            titre: 'Remboursé', valeur: totaux.montantRembourse|default(0), unite: 'F',
+            detail: (totaux.nbRembourse|default(0))|number_format(0, ',', ' ') ~ ' échoué(s) ou annulé(s)',
+            icone: 'lucide:undo-2'
+        }) }}
+        {{ include('tableau_de_bord/_kpi.html.twig', {
+            titre: 'Retraits d\'épargne', valeur: totaux.montantRetraits|default(0), unite: 'F',
+            detail: (totaux.nbRetraits|default(0))|number_format(0, ',', ' ') ~ ' versement(s) sans pesée',
+            icone: 'lucide:piggy-bank'
+        }) }}
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-2 mb-6">
+        <twig:Card>
+            <twig:Card:Header>
+                <twig:Card:Title>Par mode de règlement</twig:Card:Title>
+                <twig:Card:Description>Le mode décide de la caisse qui se vide : espèces du tiroir, flotte mobile, ou compte en banque pour un chèque.</twig:Card:Description>
+            </twig:Card:Header>
+            <twig:Card:Content class="p-0">
+                <div class="overflow-x-auto">
+                    <twig:Table>
+                        <twig:Table:Header>
+                            <twig:Table:Row>
+                                <twig:Table:Head>Mode</twig:Table:Head>
+                                <twig:Table:Head class="text-right">Versements</twig:Table:Head>
+                                <twig:Table:Head class="text-right">Montant</twig:Table:Head>
+                                <twig:Table:Head class="text-right">En vol</twig:Table:Head>
+                            </twig:Table:Row>
+                        </twig:Table:Header>
+                        <twig:Table:Body>
+                            {% for ligne in bilan.parMode|default([]) %}
+                                <twig:Table:Row>
+                                    <twig:Table:Cell>{{ ligne.libelle }}</twig:Table:Cell>
+                                    <twig:Table:Cell class="text-right tabular-nums">{{ ligne.nombre|number_format(0, ',', ' ') }}</twig:Table:Cell>
+                                    <twig:Table:Cell class="text-right tabular-nums whitespace-nowrap">{{ ligne.montant|number_format(0, ',', ' ') }} F</twig:Table:Cell>
+                                    <twig:Table:Cell class="text-right tabular-nums whitespace-nowrap">
+                                        {{ ligne.montantEnVol > 0 ? ligne.montantEnVol|number_format(0, ',', ' ') ~ ' F' : '—' }}
+                                    </twig:Table:Cell>
+                                </twig:Table:Row>
+                            {% else %}
+                                <twig:Table:Row>
+                                    <twig:Table:Cell colspan="4" class="text-center text-muted-foreground py-8">
+                                        Aucun versement sur la période
+                                    </twig:Table:Cell>
+                                </twig:Table:Row>
+                            {% endfor %}
+                        </twig:Table:Body>
+                    </twig:Table>
+                </div>
+            </twig:Card:Content>
+        </twig:Card>
+
+        <twig:Card>
+            <twig:Card:Header>
+                <twig:Card:Title>Par pont bascule</twig:Card:Title>
+                <twig:Card:Description>Qui a payé quoi. L'en-vol reste à part : un poste dont tout attend la passerelle n'a pas payé pour autant.</twig:Card:Description>
+            </twig:Card:Header>
+            <twig:Card:Content class="p-0">
+                <div class="overflow-x-auto">
+                    <twig:Table>
+                        <twig:Table:Header>
+                            <twig:Table:Row>
+                                <twig:Table:Head>Pont bascule</twig:Table:Head>
+                                <twig:Table:Head class="text-right">Versements</twig:Table:Head>
+                                <twig:Table:Head class="text-right">Montant</twig:Table:Head>
+                                <twig:Table:Head class="text-right">En vol</twig:Table:Head>
+                            </twig:Table:Row>
+                        </twig:Table:Header>
+                        <twig:Table:Body>
+                            {% for ligne in bilan.parSite|default([]) %}
+                                <twig:Table:Row>
+                                    <twig:Table:Cell>{{ ligne.site }}</twig:Table:Cell>
+                                    <twig:Table:Cell class="text-right tabular-nums">{{ ligne.nombre|number_format(0, ',', ' ') }}</twig:Table:Cell>
+                                    <twig:Table:Cell class="text-right tabular-nums whitespace-nowrap">{{ ligne.montant|number_format(0, ',', ' ') }} F</twig:Table:Cell>
+                                    <twig:Table:Cell class="text-right tabular-nums whitespace-nowrap">
+                                        {{ ligne.montantEnVol > 0 ? ligne.montantEnVol|number_format(0, ',', ' ') ~ ' F' : '—' }}
+                                    </twig:Table:Cell>
+                                </twig:Table:Row>
+                            {% else %}
+                                <twig:Table:Row>
+                                    <twig:Table:Cell colspan="4" class="text-center text-muted-foreground py-8">
+                                        Aucun versement sur la période
+                                    </twig:Table:Cell>
+                                </twig:Table:Row>
+                            {% endfor %}
+                        </twig:Table:Body>
+                    </twig:Table>
+                </div>
+            </twig:Card:Content>
+        </twig:Card>
+    </div>
+
+    <twig:Card>
+        <twig:Card:Header>
+            <twig:Card:Title>Versements de la période</twig:Card:Title>
+            <twig:Card:Description>
+                Un versement part d'une pesée terminée : ouvrez le bilan des pesées, choisissez-en une, puis « Verser ».
+                La récolte et le transport se règlent séparément, et chacun en plusieurs fois — un retrait d'épargne, lui,
+                ne tient à aucune pesée.
+            </twig:Card:Description>
+        </twig:Card:Header>
+        <twig:Card:Content>
+            {#
+                - L'UNIQUE table des versements. Les filtres vivent dedans et écrivent dans la même
+                  URL que la période, le tri et la pagination : un écran filtré se partage tel quel.
+
+                - Elle ne fait aucun appel réseau : les lignes arrivent d'ici, déjà filtrées,
+                  bornées à la période et cloisonnées par l'API.
+            #}
+            <div {{ react_component('Caisse/TablePaiements', {
+                items: items,
+                meta: meta,
+                queryParams: queryParams,
+                sortMeta: sortMeta,
+                sites: sites,
+                planteurs: planteurs,
+            }) }}></div>
+        </twig:Card:Content>
+    </twig:Card>
+{% endblock %}

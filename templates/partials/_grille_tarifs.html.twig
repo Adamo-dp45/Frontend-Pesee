@@ -1,0 +1,67 @@
+{#
+    - LA GRILLE DE TARIFS, partagée par la fiche d'une catégorie et celle d'un planteur. Les deux
+      portent exactement la même chose : un prix au kilo par produit, et une case vide qui veut dire
+      « rien de particulier », jamais « zéro ».
+
+    - LE BOUTON N'ENREGISTRE PAS, il demande un aperçu : l'API rend le bilan et le nombre de pesées
+      que l'enregistrement revaloriserait, et c'est l'écran suivant qui confirme. Une retenue
+      d'épargne figée ne se défige pas.
+
+    - En GET, parce que cet envoi ne modifie rien — et parce qu'un POST qui rend une page au lieu de
+      rediriger est avalé par Turbo.
+
+    - Paramètres : 'lignes', 'modifiable', 'action' (l'URL de l'aperçu), 'titre', 'description'.
+#}
+<twig:Card class="mb-4">
+    <twig:Card:Header>
+        <twig:Card:Title>{{ titre }}</twig:Card:Title>
+        <twig:Card:Description>{{ description|raw }}</twig:Card:Description>
+    </twig:Card:Header>
+    <twig:Card:Content>
+        {% if modifiable %}
+            <form method="get" action="{{ action }}">
+        {% endif %}
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {% for ligne in lignes %}
+                <div class="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
+                    <div>
+                        <div class="font-medium">{{ ligne.libelle }}</div>
+                        {#
+                            - CE QU'UNE CASE VIDE DONNERAIT, et non « le prix du produit ». Pour une
+                              catégorie les deux coïncident ; pour un planteur, vider la case le
+                              laisse au tarif de SA catégorie, qui est un autre nombre. Afficher le
+                              prix du produit lui faisait croire qu'il le ramenait à 400 quand il le
+                              laissait à 450.
+                        #}
+                        <div class="text-xs text-muted-foreground">
+                            {% if ligne.repli > 0 %}
+                                Sans tarif ici : {{ ligne.repli|number_format(0, ',', ' ') }} F le kilo
+                            {% else %}
+                                <span class="text-destructive">Produit sans prix</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% if modifiable %}
+                        <input type="number" min="1" step="1" name="prix[{{ ligne.id }}]"
+                               value="{{ ligne.prix }}" placeholder="—" aria-label="Prix pour {{ ligne.libelle }}"
+                               class="flex h-9 w-32 rounded-md border border-input bg-transparent px-3 py-1 text-sm text-right shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                    {% else %}
+                        <span class="font-medium">
+                            {{ ligne.prix ? (ligne.prix|number_format(0, ',', ' ') ~ ' F') : '—' }}
+                        </span>
+                    {% endif %}
+                </div>
+            {% else %}
+                <p class="text-sm text-muted-foreground">Aucun produit à tarifer pour l'instant.</p>
+            {% endfor %}
+        </div>
+
+        {% if modifiable and lignes is not empty %}
+                <div class="mt-6 flex items-center justify-end gap-3 border-t border-border pt-4">
+                    <button class="btn btn-primary">Voir ce que ça change</button>
+                </div>
+            </form>
+        {% endif %}
+    </twig:Card:Content>
+</twig:Card>

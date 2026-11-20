@@ -51,7 +51,7 @@ class DemandePrelevementFormType extends AbstractType
         $builder
             ->add('tauxDemande', IntegerType::class, [
                 'label' => 'Prélèvement par kilo (F CFA)',
-                'help' => 'Sur une pesée de 500 kg, un taux de 20 F met 10 000 F de côté. Il doit rester INFÉRIEUR au prix du kilo du produit, sinon le planteur repartirait les mains vides.',
+                'help' => 'Sur une pesée de 500 kg, un taux de 20 F met 10 000 F de côté. Il doit rester INFÉRIEUR au prix payé À CE PLANTEUR sur ce produit — qui n\'est pas forcément le prix du produit, s\'il a un tarif propre ou une catégorie. L\'API nomme le prix retenu si elle refuse.',
                 'constraints' => [
                     new NotNull(),
                     new Positive(message: 'Le taux demandé doit être supérieur à zéro'),

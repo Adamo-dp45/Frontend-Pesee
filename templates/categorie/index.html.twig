@@ -1,0 +1,45 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Catégories de planteurs{% endblock %}
+
+{% block body %}
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight">Catégories de planteurs</h1>
+            <p class="text-sm text-muted-foreground mt-1">
+                Une classe de planteurs, et le prix qu'elle obtient sur chaque produit.
+            </p>
+        </div>
+        {% if is_granted('CATEGORIEFOURNISSEUR_CREER') %}
+            <twig:Button as="a" href="{{ path('categorie.new') }}" size="sm">
+                <twig:ux:icon name="lucide:plus" class="size-4" />
+                Nouvelle catégorie
+            </twig:Button>
+        {% endif %}
+    </div>
+
+    {#
+        - L'encadré dit la seule chose qu'on ne devine pas en regardant l'écran : l'ordre des trois
+          sauts. Sans lui, un tarif de catégorie qui ne s'applique pas ressemble à une panne, alors
+          que c'est le tarif propre du planteur qui l'emporte, comme prévu.
+    #}
+    <twig:Alert variant="info" class="mb-6">
+        <twig:ux:icon name="lucide:info" class="size-4" />
+        <twig:Alert:Description>
+            Le prix d'une pesée se résout dans cet ordre : le <strong>tarif propre du planteur</strong>,
+            puis celui de <strong>sa catégorie</strong>, puis le <strong>prix du produit</strong>. Une
+            catégorie n'a pas à tarifer toutes les cultures — celles qu'elle laisse vides retombent
+            simplement sur le prix du produit.
+        </twig:Alert:Description>
+    </twig:Alert>
+
+    <div {{ react_component('Gestion/TableCategories', {
+        items: items,
+        meta: meta,
+        queryParams: queryParams,
+        sortMeta: sortMeta,
+        modifiable: modifiable,
+        supprimable: supprimable,
+        jeton: csrf_token('gestion'),
+    }) }}></div>
+{% endblock %}

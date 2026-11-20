@@ -73,7 +73,7 @@ final class DemandeRetraitController extends GestionController
         }, $donnees['items']);
 
         return $this->render('retrait/index.html.twig', $donnees + [
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
+            'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),
             'peutDemander' => $this->isGranted('DEMANDERETRAIT_CREER'),
         ]);
     }
@@ -265,6 +265,6 @@ final class DemandeRetraitController extends GestionController
     /** @return array<int, string> */
     private function planteurs(): array
     {
-        return $this->options($this->api->collection('/api/fournisseurs', ['itemsPerPage' => 200]), 'nomComplet');
+        return $this->options($this->api->all('/api/fournisseurs'), 'nomComplet');
     }
 }

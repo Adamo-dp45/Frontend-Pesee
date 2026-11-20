@@ -62,6 +62,24 @@ abstract class GestionController extends AbstractController
     */
     protected const EN_ERREUR = Response::HTTP_UNPROCESSABLE_ENTITY;
 
+    /**
+     * CE QUE L'ÉCRAN DIT APRÈS UN VERSEMENT, et il ne dit pas la même chose selon le mode.
+     *
+     * Trois modes, trois vérités sur l'argent — et le chèque est le seul qui ne touche pas la
+     * caisse du poste. Le dire évite que l'opérateur cherche l'écart dans son tiroir.
+     *
+     * Écrit ici parce que DEUX écrans versent : le formulaire complet et la file du guichet. Deux
+     * copies de ces trois phrases finiraient par ne plus dire la même chose du même geste.
+     */
+    protected function messageVersement(?string $mode): string
+    {
+        return match($mode) {
+            'MOBILE_MONEY' => 'Versement engagé. Il sera confirmé par la passerelle.',
+            'CHEQUE' => 'Chèque enregistré. Il est tiré sur le compte en banque de l\'entreprise : la caisse du poste n\'a pas bougé.',
+            default => 'Versement enregistré. Les espèces ont quitté la caisse du poste.',
+        };
+    }
+
     protected function jetonValide(Request $request): bool
     {
         return $this->isCsrfTokenValid(self::JETON, (string) $request->request->get('_csrf_token'));

@@ -46,6 +46,13 @@ class PaiementFormType extends AbstractType
                 - DEUX CHAMPS, UN PAR PART. Zéro veut dire « on ne verse rien sur celle-là », et c'est
                   un cas courant : la plupart des planteurs n'ont pas de transport, et régler la seule
                   récolte est le geste ordinaire du guichet.
+
+                - ILS S'OUVRENT À ZÉRO, et non vides, contrairement à ceux de la modale de la file.
+                  Un champ vide avec 'required' — que 'IntegerType' pose par défaut — fait lever au
+                  NAVIGATEUR son « Veuillez renseigner ce champ » avant que le formulaire ne parte :
+                  'empty_data' n'est jamais atteint. Le rendre facultatif pour contourner reviendrait
+                  à éteindre une vérification pour une commodité d'affichage.
+
                 - 'PositiveOrZero' et non 'Positive' sur chacun : exiger les deux strictement positifs
                   interdirait précisément ce que cet écran apporte. C'est l'API qui refuse les deux à
                   zéro, et qui borne chaque part — voir le commentaire de tête.

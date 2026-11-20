@@ -47,6 +47,29 @@ class ApiHelper
         $this->throwFromResponse($response, $response->getStatusCode());
     }
 
+    /*
+        - Toute la collection, page après page : pour les listes déroulantes. L'API plafonne une page
+          à 'PAGE_MAX' lignes et TRONQUE en silence au-delà — 'itemsPerPage' => 200 rendait les 100
+          premiers planteurs, et le 101e manquait à tous les formulaires.
+    */
+    public const PAGE_MAX = 100; // = 'pagination_maximum_items_per_page' de l'API
+
+    /** @return list<array<string, mixed>> */
+    public function all(string $endpoint, array $query = []): array
+    {
+        $items = [];
+        $query['itemsPerPage'] = self::PAGE_MAX;
+
+        for($numero = 1; ; $numero++) {
+            $page = $this->page($endpoint, ['page' => $numero] + $query);
+            $items = [...$items, ...$page['items']];
+
+            if(count($page['items']) < self::PAGE_MAX || count($items) >= $page['total']) {
+                return $items;
+            }
+        }
+    }
+
     public function item(string $endpoint, array $query = [], array $headers = []): ?array
     {
         $response = $this->api->request('GET', $endpoint, [

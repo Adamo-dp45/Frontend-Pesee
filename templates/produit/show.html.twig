@@ -11,7 +11,7 @@
         <h1 class="text-2xl font-semibold tracking-tight">{{ produit.libelle }}</h1>
         {{ include('partials/_etat.html.twig', { statut: produit.actif ? 'ACTIF' : 'SUSPENDU' }) }}
     </div>
-    <p class="text-sm text-muted-foreground mt-1">{{ produit.site.libellesite ?? 'Pont bascule inconnu' }}</p>
+    <p class="text-sm text-muted-foreground mt-1">Référentiel de l'entreprise : le même produit sur tous ses ponts bascules.</p>
 </div>
 
 <twig:Card class="mb-4">
@@ -27,7 +27,6 @@
         {{ include('partials/_donnee.html.twig', {
             libelle: 'Prix au kilo', valeur: produit.prix|number_format(0, ',', ' ') ~ ' F'
         }) }}
-        {{ include('partials/_donnee.html.twig', { libelle: 'Pont bascule', valeur: produit.site.libellesite|default(null) }) }}
         {{ include('partials/_donnee.html.twig', {
             libelle: 'Créé le', valeur: produit.createdAt ? produit.createdAt|date('d/m/Y') : null
         }) }}

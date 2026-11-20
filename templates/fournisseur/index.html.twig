@@ -7,7 +7,7 @@
         <div>
             <h1 class="text-2xl font-semibold tracking-tight">Planteurs</h1>
             <p class="text-sm text-muted-foreground mt-1">
-                Numéro mobile money, réseau et prix du transport.
+                Numéro mobile money, réseau, catégorie et tarif transport.
             </p>
         </div>
         {# L'opérateur en crée aussi : c'est lui qui a le planteur en face de lui #}
@@ -40,6 +40,7 @@
         modifiable: modifiable,
         supprimable: supprimable,
         sites: sites,
+        categories: categories,
         jeton: csrf_token('gestion'),
     }) }}></div>
 {% endblock %}

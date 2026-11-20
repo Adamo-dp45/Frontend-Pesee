@@ -1,0 +1,82 @@
+{% extends 'base.html.twig' %}
+
+{#
+    - L'ÉCRAN D'AVANT L'ÉCRITURE, partagé par les deux grilles : celle d'une catégorie de planteurs
+      et celle d'un planteur en propre. Les deux décident de la même chose — ce qu'un homme touche
+      au kilo — et il n'y a aucune raison qu'elles s'annoncent différemment.
+
+    - Il existe pour UNE phrase : combien de pesées vont changer de valeur. Derrière chacune il y a
+      une récolte revalorisée, et parfois une retenue d'épargne qu'on fige pour toujours —
+      l'arbitrage ne se rejoue pas. Sans ce compte annoncé d'avance, celui qui saisit découvrirait
+      après coup ce qu'il vient de décider pour des centaines d'hommes.
+
+    - Paramètres : 'titre', 'retour' (l'URL de la grille), 'action' (celle qui écrit), 'bilan',
+      'saisie'.
+#}
+
+{% block title %}Confirmer la grille{% endblock %}
+
+{% block body %}
+<div class="mb-6">
+    <a href="{{ retour }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
+        ← Revenir à la grille
+    </a>
+    <h1 class="mt-2 text-2xl font-semibold tracking-tight">{{ titre }}</h1>
+    <p class="mt-1 text-sm text-muted-foreground">Rien n'est encore enregistré.</p>
+</div>
+
+{% if bilan.peseesConcernees > 0 %}
+    <twig:Alert variant="warning" class="mb-6">
+        <twig:ux:icon name="lucide:triangle-alert" class="size-4" />
+        <twig:Alert:Title>
+            {% if bilan.peseesConcernees > 1 %}
+                {{ bilan.peseesConcernees }} pesées vont être revalorisées
+            {% else %}
+                1 pesée va être revalorisée
+            {% endif %}
+        </twig:Alert:Title>
+        <twig:Alert:Description>
+            Seules les pesées <strong>non encore payées</strong> et <strong>non arbitrées</strong> sont
+            reprises. Celles dont la mise en compte est déjà figée gardent leur montant : une promesse
+            a été faite au planteur sur cette base, et elle ne se réécrit pas.
+        </twig:Alert:Description>
+    </twig:Alert>
+{% else %}
+    <twig:Alert variant="info" class="mb-6">
+        <twig:ux:icon name="lucide:info" class="size-4" />
+        <twig:Alert:Description>
+            Aucune pesée en cours n'est concernée : ces tarifs ne s'appliqueront qu'aux pesées à venir.
+        </twig:Alert:Description>
+    </twig:Alert>
+{% endif %}
+
+<twig:Card class="mb-4">
+    <twig:Card:Header>
+        <twig:Card:Title>Ce qui va changer</twig:Card:Title>
+    </twig:Card:Header>
+    <twig:Card:Content class="grid gap-3 sm:grid-cols-4">
+        {{ include('partials/_donnee.html.twig', { libelle: 'Tarifs créés', valeur: bilan.creees }) }}
+        {{ include('partials/_donnee.html.twig', { libelle: 'Tarifs modifiés', valeur: bilan.modifiees }) }}
+        {{ include('partials/_donnee.html.twig', { libelle: 'Tarifs retirés', valeur: bilan.retirees }) }}
+        {{ include('partials/_donnee.html.twig', { libelle: 'Cases inchangées', valeur: bilan.inchangees }) }}
+    </twig:Card:Content>
+</twig:Card>
+
+<form method="post" action="{{ action }}">
+    <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('gestion') }}">
+
+    {#
+        - Les cases repartent telles qu'elles ont été saisies. L'API recalcule le bilan sur ces
+          valeurs-là : un aperçu oublié dans un onglet ne peut donc pas s'appliquer en croyant
+          décrire la grille d'aujourd'hui, il sera jugé sur ce qu'il porte.
+    #}
+    {% for produitId, prix in saisie %}
+        <input type="hidden" name="prix[{{ produitId }}]" value="{{ prix }}">
+    {% endfor %}
+
+    <div class="flex items-center justify-end gap-3">
+        <a href="{{ retour }}" class="btn btn-secondary">Annuler</a>
+        <button class="btn btn-primary">Enregistrer la grille</button>
+    </div>
+</form>
+{% endblock %}

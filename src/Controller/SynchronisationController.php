@@ -43,7 +43,7 @@ final class SynchronisationController extends GestionController
         $donnees = $this->table->handleIndex('/api/synchronisation_lots', $request->query->all(), self::FILTRES, self::TRIS);
 
         return $this->render('synchronisation/index.html.twig', $donnees + [
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
+            'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),
         ]);
     }
 }

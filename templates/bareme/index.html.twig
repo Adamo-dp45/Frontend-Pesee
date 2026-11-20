@@ -1,0 +1,45 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Tarifs transport{% endblock %}
+
+{% block body %}
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight">Tarifs transport</h1>
+            <p class="text-sm text-muted-foreground mt-1">
+                Comment se paie le trajet d'un planteur qui amène lui-même sa récolte.
+            </p>
+        </div>
+        {% if is_granted('BAREMETRANSPORT_CREER') %}
+            <twig:Button as="a" href="{{ path('bareme.new') }}" size="sm">
+                <twig:ux:icon name="lucide:plus" class="size-4" />
+                Nouveau tarif transport
+            </twig:Button>
+        {% endif %}
+    </div>
+
+    {#
+        - L'encadré dit les trois modes et l'ordre des deux sauts : c'est tout ce qu'on ne devine pas
+          en regardant la liste. Sans lui, un tarif de catégorie qui ne s'applique pas ressemble à
+          une panne, alors que c'est le tarif propre du planteur qui l'emporte.
+    #}
+    <twig:Alert variant="info" class="mb-6">
+        <twig:ux:icon name="lucide:info" class="size-4" />
+        <twig:Alert:Description>
+            Trois façons de payer un trajet : <strong>au kilo</strong> (le montant suit le tonnage),
+            <strong>au forfait</strong> (un montant par pesée), ou <strong>par tranches de kilomètres</strong>
+            (il faut alors une distance sur la fiche du planteur). Un planteur suit son propre tarif transport,
+            à défaut celui de sa catégorie, à défaut aucun — et on ne lui paie pas de transport.
+        </twig:Alert:Description>
+    </twig:Alert>
+
+    <div {{ react_component('Gestion/TableBaremes', {
+        items: items,
+        meta: meta,
+        queryParams: queryParams,
+        sortMeta: sortMeta,
+        modifiable: modifiable,
+        supprimable: supprimable,
+        jeton: csrf_token('gestion'),
+    }) }}></div>
+{% endblock %}

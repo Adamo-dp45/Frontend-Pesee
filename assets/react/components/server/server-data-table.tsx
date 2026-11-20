@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { ColumnDef, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
+import { cn } from '@/assets/lib/utils'
 import { Input } from '@/assets/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/assets/components/ui/select'
 import {
@@ -31,6 +32,28 @@ interface Props<TData, TValue> {
     queryParams: Record<string, string>
     filters?: ServerTableFilter[]
     messageVide?: string
+    /*
+        - UNE BANDE SOUS LA LIGNE, pleine largeur, quand il y a quelque chose à dire dessus. Rendue
+          'null' le reste du temps : la ligne reste seule.
+
+        - Pourquoi pas dans une cellule : un avertissement logé dans une colonne l'ÉLARGIT, et
+          pousse tout le tableau de côté. Une phrase un peu longue décalait l'écran entier.
+    */
+    sousLigne?: (donnee: TData) => React.ReactNode
+    /*
+        - LA MÊME LIGNE, PLIÉE EN CARTE, sous 'md'. Une table de quinze colonnes sur un téléphone ne
+          se lit pas : on défile de côté en perdant de vue à qui appartient le montant qu'on lit.
+        - Les filtres et la pagination restent communs : c'est la même liste, la même URL et le même
+          état — seule la façon de la poser change.
+    */
+    carte?: (donnee: TData) => React.ReactNode
+    /*
+        - DES CLASSES SUR LA TABLE ELLE-MÊME. Une table à quinze colonnes doit garder sa largeur
+          naturelle ('min-w-max') pour que le conteneur DÉFILE : sans ça le navigateur la comprime
+          dans la place disponible, rogne le texte des cellules, et une colonne figée à droite
+          recouvre celles du milieu — invisibles et inatteignables.
+    */
+    classeTable?: string
 }
 
 export function ServerDataTable<TData, TValue>({
@@ -40,6 +63,9 @@ export function ServerDataTable<TData, TValue>({
     queryParams,
     filters = [],
     messageVide = 'Aucun résultat',
+    sousLigne,
+    carte,
+    classeTable,
 }: Props<TData, TValue>) {
     const { navigate, buildUrl } = useServerTable(queryParams)
     const debounce = React.useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -129,13 +155,23 @@ export function ServerDataTable<TData, TValue>({
                     </div>
                 )}
 
-                <div className="overflow-x-auto">
-                    <Table>
+                {carte && (
+                    <div className="divide-y md:hidden">
+                        {table.getRowModel().rows.length === 0
+                            ? <p className="px-3 py-8 text-center text-sm text-muted-foreground">{messageVide}</p>
+                            : table.getRowModel().rows.map(ligne => (
+                                <div key={ligne.id}>{carte(ligne.original)}</div>
+                            ))}
+                    </div>
+                )}
+
+                <div className={cn('overflow-x-auto', carte && 'hidden md:block')}>
+                    <Table className={classeTable}>
                         <TableHeader>
                             {table.getHeaderGroups().map(groupe => (
                                 <TableRow key={groupe.id}>
                                     {groupe.headers.map(entete => (
-                                        <TableHead key={entete.id} className={entete.column.columnDef.meta?.aDroite ? 'text-right' : undefined}>
+                                        <TableHead key={entete.id} className={cn(entete.column.columnDef.meta?.aDroite && 'text-right', entete.column.columnDef.meta?.classe)}>
                                             {entete.isPlaceholder ? null : flexRender(entete.column.columnDef.header, entete.getContext())}
                                         </TableHead>
                                     ))}
@@ -150,18 +186,33 @@ export function ServerDataTable<TData, TValue>({
                                     </TableCell>
                                 </TableRow>
                             ) : (
-                                table.getRowModel().rows.map(ligne => (
-                                    <TableRow key={ligne.id}>
-                                        {ligne.getVisibleCells().map(cellule => (
-                                            <TableCell
-                                                key={cellule.id}
-                                                className={cellule.column.columnDef.meta?.aDroite ? 'text-right tabular-nums' : undefined}
-                                            >
-                                                {flexRender(cellule.column.columnDef.cell, cellule.getContext())}
-                                            </TableCell>
-                                        ))}
-                                    </TableRow>
-                                ))
+                                table.getRowModel().rows.map(ligne => {
+                                    const bande = sousLigne?.(ligne.original)
+
+                                    return (
+                                        <React.Fragment key={ligne.id}>
+                                            <TableRow className={bande ? 'border-b-0' : undefined}>
+                                                {ligne.getVisibleCells().map(cellule => (
+                                                    <TableCell
+                                                        key={cellule.id}
+                                                        className={cn(
+                                                            cellule.column.columnDef.meta?.aDroite && 'text-right tabular-nums',
+                                                            cellule.column.columnDef.meta?.classe
+                                                        )}
+                                                    >
+                                                        {flexRender(cellule.column.columnDef.cell, cellule.getContext())}
+                                                    </TableCell>
+                                                ))}
+                                            </TableRow>
+
+                                            {bande && (
+                                                <TableRow className="hover:bg-transparent">
+                                                    <TableCell colSpan={columns.length} className="pt-0">{bande}</TableCell>
+                                                </TableRow>
+                                            )}
+                                        </React.Fragment>
+                                    )
+                                })
                             )}
                         </TableBody>
                     </Table>

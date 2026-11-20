@@ -65,7 +65,7 @@ final class DemandeSoldeController extends GestionController
         }, $donnees['items']);
 
         return $this->render('demande/index.html.twig', $donnees + [
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
+            'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),
             'peutDemander' => $this->isGranted('DEMANDESOLDE_CREER'),
         ]);
     }
@@ -76,7 +76,7 @@ final class DemandeSoldeController extends GestionController
     public function new(Request $request): Response
     {
         $form = $this->createForm(DemandeSoldeFormType::class, null, [
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
+            'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),
             'caisses' => self::CAISSES_SITE,
             'creation' => true,
         ]);
@@ -178,8 +178,15 @@ final class DemandeSoldeController extends GestionController
     {
         $demande = $this->api->item('/api/demande_soldes/' . $id);
 
+        /*
+            - AUCUNE DÉCISION N'EST COCHÉE D'AVANCE. « Approuver » l'était : il suffisait d'ouvrir la
+              demande et de valider sans rien lire pour l'accorder, et ce geste-là ne se reprend
+              pas. Le montant, lui, reste pré-rempli — c'est un chiffre qu'on ajuste, pas une
+              décision qu'on prend.
+            - L'écran des retraits ne cochait déjà rien : les trois traitements disent maintenant
+              la même chose, et 'NotNull' refuse un envoi sans choix.
+        */
         $form = $this->createForm(TraiterDemandeFormType::class, [
-            'decision' => 'approbation',
             'montantAccorde' => $demande['montantDemande'] ?? null, // Pré-rempli au montant demandé : c'est le cas courant
         ]);
         $form->handleRequest($request);

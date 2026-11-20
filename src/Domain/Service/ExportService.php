@@ -2,6 +2,7 @@
 
 namespace App\Domain\Service;
 
+use App\Domain\Export\Etat;
 use App\Domain\Helper\ApiHelper;
 use App\Domain\Helper\Periode;
 use Dompdf\Dompdf;
@@ -16,7 +17,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Twig\Environment;
 
 /*
-    - Exports du bilan, produits côté serveur.
+    - Les exports des bilans, produits côté serveur. CE QU'ON SORT est décrit par 'Etat' ; ce
+      fichier ne sait que fabriquer un classeur et un document.
 
     - Le point qui change tout : ils REPAGINENT l'API pour sortir l'intégralité du résultat
       filtré. L'ancien code exportait en lisant le tableau HTML affiché, donc uniquement la page
@@ -28,41 +30,19 @@ use Twig\Environment;
 */
 final class ExportService
 {
-    private const PAR_PAGE = 500;
+    /*
+        - LA TAILLE DE PAGE EST CELLE DE L'API, pas un souhait. Elle plafonne une page à
+          'pagination_maximum_items_per_page' et TRONQUE en silence au-delà : demander 500 en
+          rendait 100, et la boucle qui s'arrêtait « quand une page n'est pas pleine » comparait
+          100 à 500 — jamais égal, donc sortie dès la PREMIÈRE page. Un export filtré sur mille
+          pesées en rendait cent, sans une ligne d'avertissement, et personne ne pouvait le voir
+          sur le fichier lui-même.
+
+        - D'où la constante partagée plutôt qu'un nombre recopié : le jour où l'API relèvera son
+          plafond, il n'y aura rien à retrouver ici.
+    */
+    private const PAR_PAGE = ApiHelper::PAGE_MAX;
     private const LIGNES_MAX = 20_000;
-
-    /** Colonnes du fichier, dans l'ordre de l'écran « BILAN STANDARD ». */
-    private const COLONNES = [
-        'numticket' => 'N° ticket',
-        'peseeAt2' => 'Date',
-        'site' => 'Pont bascule',
-        'mouvement' => 'Opération',
-        'produit' => 'Produit',
-        'fournisseur' => 'Planteur',
-        'client' => 'Client',
-        'provenance' => 'Provenance',
-        'destination' => 'Destination',
-        'transporteur' => 'Transporteur',
-        'chauffeur' => 'Chauffeur',
-        'immatriculation' => 'Véhicule',
-        'poids1' => 'Poids 1',
-        'poids2' => 'Poids 2',
-        'poidsnet' => 'Poids net',
-    ];
-
-    /** Colonnes valorisées, ajoutées pour « Imprimer avec gain ». */
-    private const COLONNES_MONTANTS = [
-        'prixunitaire' => 'Prix unitaire',
-        'montantdu' => 'Montant dû',
-        // Payé EN PLUS de la récolte : sans cette colonne, le total du document ne correspond pas à ce qui est sorti de la caisse
-        'montanttransport' => 'Transport',
-        'montantpaye' => 'Montant payé',
-    ];
-
-    /** Colonnes à aligner à droite et à formater avec séparateurs de milliers. */
-    private const COLONNES_NUMERIQUES = [
-        'poids1', 'poids2', 'poidsnet', 'prixunitaire', 'montantdu', 'montanttransport', 'montantpaye',
-    ];
 
     public function __construct(
         private readonly ApiHelper $api,
@@ -71,14 +51,14 @@ final class ExportService
     }
 
     /** @param array<string, mixed> $requete Les paramètres d'API du résultat filtré, construits par le contrôleur */
-    public function excel(array $requete, Periode $periode): StreamedResponse
+    public function excel(Etat $etat, array $requete, Periode $periode): StreamedResponse
     {
-        $lignes = $this->rassembler($requete);
-        $colonnes = self::COLONNES + self::COLONNES_MONTANTS;
+        $lignes = $this->rassembler($etat->endpoint, $requete);
+        $colonnes = $etat->colonnes;
 
         $classeur = new Spreadsheet();
         $feuille = $classeur->getActiveSheet();
-        $feuille->setTitle('Bilan');
+        $feuille->setTitle($etat->titre);
 
         $feuille->fromArray(array_values($colonnes), null, 'A1');
 
@@ -89,8 +69,8 @@ final class ExportService
         $entete->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         $numero = 2;
-        foreach ($lignes as $pesee) {
-            $feuille->fromArray($this->versLigne($pesee, array_keys($colonnes)), null, 'A' . $numero);
+        foreach ($lignes as $ligne) {
+            $feuille->fromArray($this->versLigne($etat, $ligne), null, 'A' . $numero);
             ++$numero;
         }
 
@@ -108,29 +88,30 @@ final class ExportService
         $reponse->headers->set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         $reponse->headers->set('Content-Disposition', HeaderUtils::makeDisposition(
             HeaderUtils::DISPOSITION_ATTACHMENT,
-            $this->nomFichier($periode, 'xlsx')
+            $this->nomFichier($etat, $periode, 'xlsx')
         ));
 
         return $reponse;
     }
 
     /** @param array<string, mixed> $requete Les paramètres d'API du résultat filtré, construits par le contrôleur */
-    public function pdf(array $requete, Periode $periode, bool $avecMontants): Response
+    public function pdf(Etat $etat, array $requete, Periode $periode): Response
     {
-        $lignes = $this->rassembler($requete);
-        $colonnes = $avecMontants ? self::COLONNES + self::COLONNES_MONTANTS : self::COLONNES;
+        $lignes = $this->rassembler($etat->endpoint, $requete);
+        $colonnes = $etat->colonnes;
 
         $html = $this->twig->render('bilan/export.html.twig', [
+            'titre' => $etat->titre,
             'colonnes' => $colonnes,
             // Le gabarit ne devine pas ce qui est un nombre : on le lui dit
-            'numeriques' => self::COLONNES_NUMERIQUES,
+            'numeriques' => $etat->numeriques,
             'lignes' => array_map(
-                fn (array $p) => array_combine(array_keys($colonnes), $this->versLigne($p, array_keys($colonnes))),
+                fn (array $ligne) => array_combine(array_keys($colonnes), $this->versLigne($etat, $ligne)),
                 $lignes
             ),
             'periode' => $periode,
-            'avecMontants' => $avecMontants,
-            'totaux' => $this->totaliser($lignes),
+            'nbLignes' => count($lignes),
+            'totaux' => ($etat->totaux)($lignes),
         ]);
 
         $options = new Options();
@@ -147,7 +128,7 @@ final class ExportService
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => HeaderUtils::makeDisposition(
                 HeaderUtils::DISPOSITION_INLINE,
-                $this->nomFichier($periode, 'pdf')
+                $this->nomFichier($etat, $periode, 'pdf')
             ),
         ]);
     }
@@ -187,9 +168,11 @@ final class ExportService
     /**
      * Parcourt toutes les pages du résultat filtré.
      *
+     * @param array<string, mixed> $requete
+     *
      * @return list<array<string, mixed>>
      */
-    private function rassembler(array $requete): array
+    private function rassembler(string $endpoint, array $requete): array
     {
         $requete['itemsPerPage'] = self::PAR_PAGE;
 
@@ -198,65 +181,44 @@ final class ExportService
 
         do {
             $requete['page'] = $page;
-            $resultat = $this->api->page('/api/operations', $requete);
+            $resultat = $this->api->page($endpoint, $requete);
 
             $lignes = array_merge($lignes, $resultat['items']);
             ++$page;
 
-            $reste = count($resultat['items']) === self::PAR_PAGE;
+            /*
+                - DEUX SORTIES, et la seconde n'est pas du zèle : une page incomplète dit qu'on
+                  tient la fin, mais le total de l'API la confirme. Se fier à la seule taille de
+                  page redemande une page de trop quand le total est un multiple exact — et,
+                  surtout, boucle sans fin le jour où la taille demandée et celle rendue ne
+                  coïncident plus. C'est précisément ce qui s'était passé en sens inverse.
+            */
+            $reste = count($resultat['items']) >= self::PAR_PAGE && count($lignes) < (int) ($resultat['total'] ?? 0);
         } while ($reste && count($lignes) < self::LIGNES_MAX);
 
         return array_slice($lignes, 0, self::LIGNES_MAX);
     }
 
     /**
-     * @param array<string, mixed> $pesee
-     * @param list<string>         $colonnes
+     * Une ligne de l'API aplatie dans l'ordre des colonnes de l'état.
+     *
+     * @param array<string, mixed> $ligne
      *
      * @return list<string|int|null>
      */
-    private function versLigne(array $pesee, array $colonnes): array
+    private function versLigne(Etat $etat, array $ligne): array
     {
         $valeurs = [];
 
-        foreach ($colonnes as $colonne) {
-            $valeurs[] = match ($colonne) {
-                'site' => $pesee['site']['libellesite'] ?? null,
-                'produit' => $pesee['produit']['libelle'] ?? null,
-                'fournisseur' => $pesee['fournisseur']['nomComplet'] ?? null,
-                'peseeAt2' => isset($pesee['peseeAt2'])
-                    ? (new \DateTimeImmutable($pesee['peseeAt2']))->format('d/m/Y H:i')
-                    : null,
-                default => $pesee[$colonne] ?? null,
-            };
+        foreach (array_keys($etat->colonnes) as $colonne) {
+            $valeurs[] = ($etat->valeur)($ligne, $colonne);
         }
 
         return $valeurs;
     }
 
-    /**
-     * @param list<array<string, mixed>> $lignes
-     *
-     * @return array{nbPesees: int, poidsnet: int, montantdu: int, montanttransport: int, retenue: int, montantpaye: int}
-     */
-    private function totaliser(array $lignes): array
+    private function nomFichier(Etat $etat, Periode $periode, string $extension): string
     {
-        // 'retenue' en fait partie depuis que le « reste à payer » imprimé la décompte : sans elle, le document annonçait une créance que le guichet ne devait pas
-        $totaux = ['nbPesees' => count($lignes), 'poidsnet' => 0, 'montantdu' => 0, 'montanttransport' => 0, 'retenue' => 0, 'montantpaye' => 0];
-
-        foreach ($lignes as $pesee) {
-            $totaux['poidsnet'] += (int) ($pesee['poidsnet'] ?? 0);
-            $totaux['montantdu'] += (int) ($pesee['montantdu'] ?? 0);
-            $totaux['montanttransport'] += (int) ($pesee['montanttransport'] ?? 0);
-            $totaux['retenue'] += (int) ($pesee['retenue'] ?? 0);
-            $totaux['montantpaye'] += (int) ($pesee['montantpaye'] ?? 0);
-        }
-
-        return $totaux;
-    }
-
-    private function nomFichier(Periode $periode, string $extension): string
-    {
-        return sprintf('bilan_%s_%s.%s', $periode->du, $periode->au, $extension);
+        return sprintf('%s_%s_%s.%s', $etat->prefixe, $periode->du, $periode->au, $extension);
     }
 }

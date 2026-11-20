@@ -26,11 +26,12 @@ interface Props {
     meta: ServerMeta
     queryParams: Record<string, string>
     sortMeta: SortMeta
-    /* La map 'id => libellé' que rend 'GestionController::options()' */
+    /* Les maps 'id => libellé' que rend 'GestionController::options()' */
     sites: Record<string, string>
+    planteurs: Record<string, string>
 }
 
-export default function TablePaiements({ items, meta, queryParams, sortMeta, sites }: Props) {
+export default function TablePaiements({ items, meta, queryParams, sortMeta, sites, planteurs }: Props) {
     const entete = entetesDepuis(sortMeta)
 
     const colonnes: ColumnDef<Ligne, unknown>[] = [
@@ -128,8 +129,11 @@ export default function TablePaiements({ items, meta, queryParams, sortMeta, sit
             cell: ({ row }) => (
                 <MenuActions
                     liens={[
-                        // Le reçu est ce que le planteur emporte : il porte la référence, qui identifie l'opération auprès de la passerelle
-                        { libelle: 'Reçu à imprimer', href: row.original.urlRecu },
+                        /* Le reçu est ce que le planteur emporte : il porte la référence, qui identifie
+                           l'opération auprès de la passerelle. Il s'ouvre À PART, parce qu'on l'imprime :
+                           pris dans l'onglet courant, le lecteur PDF remplace la liste, et revenir en
+                           arrière la rouvre sans ses filtres ni sa page — planteur suivant devant soi. */
+                        { libelle: 'Reçu à imprimer', href: row.original.urlRecu, nouvelOnglet: true },
                         ...(row.original.urlPesee ? [{ libelle: 'Voir la pesée', href: row.original.urlPesee }] : []),
                     ]}
                 />
@@ -140,6 +144,27 @@ export default function TablePaiements({ items, meta, queryParams, sortMeta, sit
     const filtres: ServerTableFilter[] = [
         { type: 'text', name: 'recherche', label: 'Rechercher', placeholder: 'Référence…' },
         { type: 'select', name: 'site', label: 'Tous les ponts bascules', options: Object.entries(sites).map(([valeur, libelle]) => ({ value: valeur, label: libelle })) },
+        /*
+            - LE PLANTEUR : « combien a-t-on versé à celui-ci ce mois-ci » est la question du
+              guichet, et il fallait jusqu'ici lire la liste entière à l'œil. Le filtre existait
+              côté API, aucun écran ne le proposait.
+        */
+        { type: 'select', name: 'fournisseur', label: 'Tous les planteurs', options: Object.entries(planteurs).map(([valeur, libelle]) => ({ value: valeur, label: libelle })) },
+        /*
+            - LE MODE dit de quelle caisse l'argent est sorti : le tiroir, la flotte, ou la banque.
+              C'est ce qu'on isole quand une caisse ne tombe pas juste — et un chèque ne touche
+              aucune caisse de poste, donc le chercher ailleurs ferait perdre la journée.
+        */
+        {
+            type: 'select',
+            name: 'mode',
+            label: 'Tous les modes',
+            options: [
+                { label: 'Espèces', value: 'ESPECES' },
+                { label: 'Mobile money', value: 'MOBILE_MONEY' },
+                { label: 'Chèque', value: 'CHEQUE' },
+            ],
+        },
         {
             type: 'select',
             name: 'statut',

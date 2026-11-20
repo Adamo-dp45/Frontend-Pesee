@@ -10,15 +10,8 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Manrope:wght@200..800&display=swap" rel="stylesheet">
         <!-- ! -->
+        {{ include('partials/_theme.html.twig') }}
         <script>
-            document.documentElement.classList.toggle(
-                'dark',
-                localStorage.theme === 'dark'
-                    || (localStorage.theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-            ) /*
-                - Pour éviter le flash au chargement 'FOUC' ce qui applique le thème instantanément et ne doit pas être dans 'turbo:load' car il doit s'exécuter avant le rendu
-                - Trois choix possibles : 'light', 'dark', 'system'. Tout ce qui n'est pas 'light' ou 'dark' — y compris une clé absente — suit le système, exactement comme 'modules/theme.js'. Les deux lectures doivent concorder, sinon l'écran change de couleur une fraction de seconde après le rendu.
-            */
             if(localStorage.getItem('sidebar-collapsed') === 'true') {
                 document.documentElement.classList.add('sidebar-pre-collapsed');
             }
@@ -79,9 +72,17 @@
                                 <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#dashbord"></use></svg>
                                 <span class="sb-text">Tableau de bord</span>
                             </a>
-                            <a href="{{ path('bilan.index') }}" class="nav-link {{ app.current_route starts with 'bilan.' ? 'active' : '' }}" data-nav title="Bilan">
+                            {#
+                                - LES TROIS BILANS SE SONT SÉPARÉS DANS CE MENU : les pesées ici, parce
+                                  qu'on y vient pour la marchandise ; les versements et le grand livre
+                                  sous « Argent », parce qu'on y vient pour l'argent. Le fil d'onglets
+                                  continue de les relier en haut de chacun, période comprise.
+                                - Le repère est EXACT et non « commence par » : les trois routes partagent
+                                  le préfixe 'bilan.', et trois entrées s'allumaient ensemble.
+                            #}
+                            <a href="{{ path('bilan.index') }}" class="nav-link {{ app.current_route == 'bilan.index' ? 'active' : '' }}" data-nav title="Bilan des pesées">
                                 <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#bilan"></use></svg>
-                                <span class="sb-text">Bilan</span>
+                                <span class="sb-text">Bilan des pesées</span>
                             </a>
                         {% endif %}
                         {#
@@ -95,9 +96,9 @@
                             </a>
                         {% endif %}
                         {#
-                            - C'est ici qu'on voit POURQUOI un poste signalé silencieux ne remonte
-                              plus rien. Écran de supervision : l'opérateur n'y a pas droit, et
-                              l'entrée lui menait droit sur un refus de l'API.
+                            - On y voit POURQUOI un poste signalé silencieux ne remonte plus rien.
+                              Écran de supervision : l'opérateur n'y a pas droit, et l'entrée le
+                              menait droit sur un refus de l'API.
                         #}
                         {% if is_granted('SYNCHRONISATIONLOT_VOIR') %}
                             <a href="{{ path('synchronisation.index') }}" class="nav-link {{ app.current_route starts with 'synchronisation.' ? 'active' : '' }}" data-nav title="Synchronisations">
@@ -108,9 +109,10 @@
                     </div>
 
                     {#
-                        - Chaque entrée n'apparaît qu'à qui peut s'en servir. Ce n'est pas une
-                          protection — les voters de l'API tranchent — c'est pour ne pas proposer
-                          des écrans qui répondraient 403.
+                        - L'ARGENT, dans l'ordre où on le suit : ce qu'il reste à payer, ce qui est
+                          sorti, ce qui a bougé en caisse, ce qu'il reste en caisse. Les demandes ont
+                          quitté ce bloc pour le leur : ce sont des décisions à prendre, pas des
+                          montants à lire, et elles en faisaient une liste de sept où l'on cherchait.
                     #}
                     <div class="sidebar-section">
                         <div class="sb-section-title">Caisse</div>
@@ -121,18 +123,39 @@
                                 <span class="sb-text">À payer</span>
                             </a>
                         {% endif %}
-                        {% if is_granted('MOUVEMENTCAISSE_VOIR') %}
-                            <a href="{{ path('caisse.index') }}" class="nav-link {{ app.current_route starts with 'caisse.' ? 'active' : '' }}" data-nav title="Caisse">
-                                <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#caisse"></use></svg>
-                                <span class="sb-text">Caisse</span>
-                            </a>
-                        {% endif %}
+                        {#
+                            - UNE SEULE ENTRÉE POUR LES VERSEMENTS depuis que les deux écrans n'en
+                              font qu'un. L'ancienne adresse redirige ici : elle est dans les favoris
+                              de chacun, et un favori mort se signale mal.
+                        #}
                         {% if is_granted('PAIEMENT_VOIR') %}
-                            <a href="{{ path('paiement.index') }}" class="nav-link {{ app.current_route starts with 'paiement.' ? 'active' : '' }}" data-nav title="Paiements">
+                            <a href="{{ path('bilan.versements') }}" class="nav-link {{ (app.current_route starts with 'bilan.versements' or app.current_route starts with 'paiement.') ? 'active' : '' }}" data-nav title="Versements">
                                 <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#paiement"></use></svg>
-                                <span class="sb-text">Paiements</span>
+                                <span class="sb-text">Versements</span>
                             </a>
                         {% endif %}
+                        {# Les FLUX de caisse, avec leur période et leurs totaux #}
+                        {% if is_granted('MOUVEMENTCAISSE_VOIR') %}
+                            <a href="{{ path('bilan.caisses') }}" class="nav-link {{ app.current_route starts with 'bilan.caisses' ? 'active' : '' }}" data-nav title="Grand livre">
+                                <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#journal"></use></svg>
+                                <span class="sb-text">Grand livre</span>
+                            </a>
+                        {% endif %}
+                        {# Et les SOLDES, qui ne se déduisent d'aucune période : recharge et dotations #}
+                        {% if is_granted('MOUVEMENTCAISSE_VOIR') %}
+                            <a href="{{ path('caisse.index') }}" class="nav-link {{ app.current_route starts with 'caisse.' ? 'active' : '' }}" data-nav title="Trésorerie — soldes et dotations">
+                                <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#caisse"></use></svg>
+                                <span class="sb-text">Trésorerie</span>
+                            </a>
+                        {% endif %}
+                    </div>
+
+                    {#
+                        - CE QUI ATTEND UNE DÉCISION. Trois écrans de même nature : quelqu'un demande,
+                          quelqu'un accorde ou refuse. Les ranger avec les soldes les noyait.
+                    #}
+                    <div class="sidebar-section">
+                        <div class="sb-section-title">Demandes</div>
                         {% if is_granted('DEMANDESOLDE_VOIR') %}
                             <a href="{{ path('demande.index') }}" class="nav-link {{ app.current_route starts with 'demande.' ? 'active' : '' }}" data-nav title="Demandes de solde">
                                 <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#demande"></use></svg>
@@ -165,6 +188,33 @@
                             <a href="{{ path('fournisseur.index') }}" class="nav-link {{ app.current_route starts with 'fournisseur.' ? 'active' : '' }}" data-nav title="Planteurs">
                                 <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#fournisseur"></use></svg>
                                 <span class="sb-text">Planteurs</span>
+                            </a>
+                        {% endif %}
+                        {# Juste après les planteurs : on y arrive en se demandant « qui est dans quelle classe ? » #}
+                        {% if is_granted('CATEGORIEFOURNISSEUR_VOIR') %}
+                            <a href="{{ path('categorie.index') }}" class="nav-link {{ app.current_route starts with 'categorie.' ? 'active' : '' }}" data-nav title="Catégories de planteurs">
+                                <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#fournisseur"></use></svg>
+                                <span class="sb-text">Catégories</span>
+                            </a>
+                        {% endif %}
+                        {#
+                            - LES TARIFS SORTENT DE L'OMBRE. Ce qu'un planteur touche au kilo se
+                              décidait sur trois fiches différentes — le produit, sa catégorie et la
+                              sienne — et aucune ne montrait les deux autres. Il fallait les ouvrir
+                              l'une après l'autre et refaire la cascade de tête ; personne ne le
+                              faisait, et un produit sans prix ne se découvrait qu'à la paie.
+                        #}
+                        {% if is_granted('PRODUIT_VOIR') %}
+                            <a href="{{ path('tarif.index') }}" class="nav-link {{ app.current_route starts with 'tarif.' ? 'active' : '' }}" data-nav title="Tarifs — qui touche quoi au kilo">
+                                <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#produit"></use></svg>
+                                <span class="sb-text">Tarifs produit</span>
+                            </a>
+                        {% endif %}
+                        {# Juste après les tarifs : l'un paie la récolte, l'autre le trajet, et les deux décident de ce qu'un planteur touche #}
+                        {% if is_granted('BAREMETRANSPORT_VOIR') %}
+                            <a href="{{ path('bareme.index') }}" class="nav-link {{ app.current_route starts with 'bareme.' ? 'active' : '' }}" data-nav title="Tarifs transport">
+                                <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#produit"></use></svg>
+                                <span class="sb-text">Tarifs transport</span>
                             </a>
                         {% endif %}
                         {% if is_granted('SITE_VOIR') %}

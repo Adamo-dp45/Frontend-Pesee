@@ -131,6 +131,16 @@ export interface ActionLien {
           être détaché du reste.
     */
     engage?: boolean
+    /*
+        - Ouvre la cible dans un ONGLET À PART. Pour un document qu'on imprime, et c'est le cas du
+          reçu : le lecteur PDF prend la page, l'impression lancée, il faut revenir en arrière pour
+          retrouver la liste — et sur un poste de terrain on vient d'en perdre les filtres et la
+          pagination, le planteur suivant devant soi.
+
+        - 'rel' n'est pas décoratif : sans lui, la page ouverte garde une poignée sur celle qui l'a
+          ouverte et peut la faire naviguer ailleurs.
+    */
+    nouvelOnglet?: boolean
 }
 
 /** Une action qui poste. 'confirmer' déclenche la question de 'modules/confirmation.js'. */
@@ -142,6 +152,9 @@ export interface ActionPost {
     libelleAction?: string
     destructive?: boolean
 }
+
+/* Les attributs d'un lien qui s'ouvre ailleurs, ou rien du tout. */
+const cible = (lien: ActionLien) => lien.nouvelOnglet ? { target: '_blank', rel: 'noopener noreferrer' } : {}
 
 export function MenuActions({ liens = [], actions = [], jeton }: { liens?: ActionLien[]; actions?: ActionPost[]; jeton?: string }) {
     const boutons = React.useRef<Record<string, HTMLButtonElement | null>>({})
@@ -178,14 +191,14 @@ export function MenuActions({ liens = [], actions = [], jeton }: { liens?: Actio
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                     {consultation.map(lien => (
-                        <DropdownMenuItem key={lien.href} render={<a href={lien.href} />}>{lien.libelle}</DropdownMenuItem>
+                        <DropdownMenuItem key={lien.href} render={<a href={lien.href} {...cible(lien)} />}>{lien.libelle}</DropdownMenuItem>
                     ))}
 
                     {/* Jamais orphelin : il faut quelque chose des DEUX côtés pour que le trait apparaisse */}
                     {consultation.length > 0 && engagement.length + actions.length > 0 && <DropdownMenuSeparator />}
 
                     {engagement.map(lien => (
-                        <DropdownMenuItem key={lien.href} render={<a href={lien.href} />}>{lien.libelle}</DropdownMenuItem>
+                        <DropdownMenuItem key={lien.href} render={<a href={lien.href} {...cible(lien)} />}>{lien.libelle}</DropdownMenuItem>
                     ))}
 
                     {actions.map(action => (

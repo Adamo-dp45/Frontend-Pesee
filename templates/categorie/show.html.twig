@@ -1,0 +1,98 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ categorie.libelle }}{% endblock %}
+
+{% block body %}
+<div class="mb-6">
+    <a href="{{ path('categorie.index') }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
+        ← Retour aux catégories
+    </a>
+    <div class="flex flex-wrap items-center gap-3 mt-2">
+        <h1 class="text-2xl font-semibold tracking-tight">{{ categorie.libelle }}</h1>
+        <twig:Badge variant="outline">
+            {{ categorie.planteursCount }} planteur{{ categorie.planteursCount > 1 ? 's' : '' }}
+        </twig:Badge>
+    </div>
+    {% if categorie.description %}
+        <p class="text-sm text-muted-foreground mt-1">{{ categorie.description }}</p>
+    {% endif %}
+</div>
+
+{#
+    - LA CATÉGORIE DÉCIDE DE DEUX CHOSES, et la grille ci-dessous n'en montre qu'une. Le barème
+      s'applique à tous ses planteurs qui n'en ont pas un à eux : ne pas l'afficher laissait
+      modifier les tarifs d'un groupe sans voir ce qu'on lui paie pour venir.
+#}
+<twig:Card class="mb-6">
+    <twig:Card:Content class="pt-6">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+                <h2 class="text-sm font-medium">Transport</h2>
+                <p class="text-xs text-muted-foreground mt-1">
+                    Suivi par ses planteurs qui n'ont pas de tarif propre.
+                </p>
+            </div>
+            <div class="text-sm">
+                {% if categorie.baremeTransport %}
+                    <a href="{{ path('bareme.show', { id: categorie.baremeTransport.id }) }}" class="underline-offset-4 hover:underline">
+                        {{ categorie.baremeTransport.libelle }}
+                    </a>
+                    <span class="text-xs text-muted-foreground">· {{ categorie.baremeTransport.modeLibelle }}</span>
+                {% else %}
+                    {# « Aucun » est un état voulu, pas un oubli : la plupart des planteurs ne touchent pas de transport #}
+                    <span class="text-muted-foreground">Aucun — on ne leur paie pas de transport</span>
+                {% endif %}
+            </div>
+        </div>
+    </twig:Card:Content>
+</twig:Card>
+
+{#
+    - EN LECTURE : la saisie vit sur l'écran Tarifs, avec celle des autres catégories et celle
+      des planteurs. Elle était ici, au bas d'une page qui parle d'autre chose, et rien dans le
+      menu ne disait qu'elle existait.
+#}
+{{ include('partials/_grille_tarifs.html.twig', {
+    titre: 'Grille de tarifs',
+    description: 'Le prix au kilo payé aux planteurs de cette catégorie. Une case <strong>vide</strong> n\'est pas un prix à zéro : elle fait retomber sur le prix du produit, rappelé en dessous.',
+    lignes: lignes,
+    modifiable: false
+}) }}
+
+<twig:Card class="mb-4">
+    <twig:Card:Content class="pt-6 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-muted-foreground">
+            Les tarifs de toutes les catégories et de tous les planteurs se saisissent au même endroit.
+        </p>
+        <twig:Button as="a" href="{{ path('tarif.categorie', { id: categorie.id }) }}" variant="outline" size="sm">
+            <twig:ux:icon name="lucide:coins" class="size-4" />
+            {{ tarifiable ? 'Saisir sa grille' : 'Ouvrir sa grille' }}
+        </twig:Button>
+    </twig:Card:Content>
+</twig:Card>
+
+<twig:Card>
+    <twig:Card:Content class="pt-6 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-muted-foreground">
+            Créée le {{ categorie.createdAt ? categorie.createdAt|date('d/m/Y') : '—' }}
+        </p>
+        {#
+            - Pas de bouton « Supprimer » ici, et c'est la convention du dépôt : la mise à la
+              corbeille vit dans le menu de la LIGNE, sur la liste, où elle demande confirmation.
+              Un bouton destructeur sans garde-fou sur une fiche serait le seul du genre.
+        #}
+        {#
+            - « Modifier », et non « le nom » : ce formulaire porte aussi le tarif transport,
+              qui décide de ce que touchent tous ses planteurs, et la base d'admission. Annoncer le
+              seul nom laissait croire qu'il n'y avait rien d'autre à corriger là.
+            - La grille de tarifs ci-dessus garde son propre bouton : elle revalorise des pesées et
+              doit s'annoncer avant d'écrire.
+        #}
+        {% if modifiable %}
+            <twig:Button as="a" href="{{ path('categorie.edit', { id: categorie.id }) }}" variant="outline">
+                Modifier
+            </twig:Button>
+        {% endif %}
+    </twig:Card:Content>
+</twig:Card>
+{% endblock %}

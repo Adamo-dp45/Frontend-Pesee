@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Bilan{% endblock %}
+{% block title %}Bilan des pesées{% endblock %}
 
 {% set totaux = production.totaux|default({}) %}
 
@@ -12,9 +12,11 @@
 {% set criteres = queryParams|merge(periode.versParametres) %}
 
 {% block body %}
+    {{ include('bilan/_onglets.html.twig') }}
+
     <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
-            <h1 class="text-2xl font-semibold tracking-tight">Bilan</h1>
+            <h1 class="text-2xl font-semibold tracking-tight">Bilan des pesées</h1>
             <p class="text-sm text-muted-foreground mt-1">{{ periode.libelle }}</p>
         </div>
 
@@ -49,20 +51,18 @@
             {#
                 - Exports SERVEUR : ils repaginent l'API et sortent tout le résultat filtré, pas
                   seulement la page affichée.
-                - « Imprimer avec gain » reprend le vocabulaire du logiciel de pesée : l'état
-                  valorisé, prix unitaire et montants compris.
+                - UN SEUL BOUTON D'IMPRESSION, et son état est valorisé. Le poste en propose deux,
+                  « Imprimer » et « Imprimer avec gain », et le web les avait recopiés : deux
+                  boutons voisins dont l'un est un sous-ensemble de l'autre font hésiter sans que
+                  le choix change quoi que ce soit d'utile.
             #}
             <twig:Button as="a" href="{{ path('bilan.export_excel', criteres) }}" variant="outline" size="sm">
                 <twig:ux:icon name="lucide:file-spreadsheet" class="size-4" />
                 Exporter en Excel
             </twig:Button>
-            <twig:Button as="a" href="{{ path('bilan.export_pdf', criteres) }}" target="_blank" variant="outline" size="sm">
+            <twig:Button as="a" href="{{ path('bilan.export_pdf', criteres) }}" target="_blank" size="sm">
                 <twig:ux:icon name="lucide:printer" class="size-4" />
                 Imprimer
-            </twig:Button>
-            <twig:Button as="a" href="{{ path('bilan.export_pdf', criteres|merge({ gain: 1 })) }}" target="_blank" size="sm">
-                <twig:ux:icon name="lucide:receipt-text" class="size-4" />
-                Imprimer avec gain
             </twig:Button>
         </div>
     </div>
@@ -104,6 +104,8 @@
                 sortMeta: sortMeta,
                 payable: payable,
                 sites: sites,
+                produits: produits,
+                planteurs: planteurs,
                 referentiels: referentiels,
             }) }}></div>
         </twig:Card:Content>

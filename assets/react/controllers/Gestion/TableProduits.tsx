@@ -19,16 +19,14 @@ interface Props {
     meta: ServerMeta
     queryParams: Record<string, string>
     sortMeta: SortMeta
-    /* Faux pour un agent, qui supervise sans tarifer */
+    /* Faux pour un agent comme pour un opérateur : le référentiel se lit à tous les postes, il ne s'écrit qu'au siège */
     modifiable: boolean
     /* Vrai pour un administrateur seul : la corbeille n'est pas une correction de prix */
     supprimable: boolean
-    /* La map 'id => libellé' que rend 'GestionController::options()' */
-    sites: Record<string, string>
     jeton: string
 }
 
-export default function TableProduits({ items, meta, queryParams, sortMeta, modifiable, supprimable, sites, jeton }: Props) {
+export default function TableProduits({ items, meta, queryParams, sortMeta, modifiable, supprimable, jeton }: Props) {
     const entete = entetesDepuis(sortMeta)
 
     const colonnes: ColumnDef<Ligne, unknown>[] = [
@@ -42,16 +40,6 @@ export default function TableProduits({ items, meta, queryParams, sortMeta, modi
             id: 'libelle',
             header: () => entete('libelle', 'Produit'),
             cell: ({ row }) => <span className="font-medium">{row.original.libelle}</span>,
-        },
-        {
-            id: 'site',
-            header: 'Pont bascule',
-            cell: ({ row }) => (
-                <div>
-                    <div>{texte(row.original.site?.libellesite)}</div>
-                    {row.original.site?.code && <div className="font-mono text-xs text-muted-foreground">{row.original.site.code}</div>}
-                </div>
-            ),
         },
         {
             id: 'prix',
@@ -71,7 +59,15 @@ export default function TableProduits({ items, meta, queryParams, sortMeta, modi
             id: 'peseesCount',
             header: 'Pesées',
             meta: { aDroite: true },
-            /* Compté en SQL par l'API : la liste n'hydrate jamais les pesées. Un produit à zéro se supprime sans conséquence, un produit très utilisé porte tout un historique de montants. */
+            /*
+                - Compté en SQL par l'API : la liste n'hydrate jamais les pesées. Un produit à zéro se
+                  supprime sans conséquence, un produit très utilisé porte tout un historique de montants.
+
+                - SUR TOUTE L'ENTREPRISE, pas sur le seul poste du lecteur : c'est voulu, et c'est le
+                  seul chiffre de ces écrans dans ce cas. Un opérateur de Soubré voit donc compter les
+                  pesées de Gagnoa. Le borner à son poste dirait « 0 » d'un produit pesé ailleurs, et
+                  la suppression paraîtrait sans conséquence alors qu'elle ne l'est pas.
+            */
             cell: ({ row }) => row.original.peseesCount > 0
                 ? row.original.peseesCount.toLocaleString('fr-FR')
                 : <span className="text-muted-foreground">0</span>,
@@ -108,7 +104,6 @@ export default function TableProduits({ items, meta, queryParams, sortMeta, modi
 
     const filtres: ServerTableFilter[] = [
         { type: 'text', name: 'recherche', label: 'Rechercher', placeholder: 'Libellé ou code…' },
-        { type: 'select', name: 'site', label: 'Tous les ponts bascules', options: Object.entries(sites).map(([valeur, libelle]) => ({ value: valeur, label: libelle })) },
         {
             type: 'select',
             name: 'actif',

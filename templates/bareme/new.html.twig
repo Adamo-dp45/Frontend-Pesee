@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Nouveau tarif transport{% endblock %}
+
+{% block body %}
+    <div class="mb-6">
+        <a href="{{ path('bareme.index') }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
+            ← Retour aux tarifs transport
+        </a>
+        <h1 class="mt-2 text-2xl font-semibold tracking-tight">Nouveau tarif transport</h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+            Il ne s'applique à personne tant qu'un planteur ou une catégorie ne le suit pas.
+        </p>
+    </div>
+
+    {% include 'bareme/_form.html.twig' with { button: 'Créer' } %}
+{% endblock %}

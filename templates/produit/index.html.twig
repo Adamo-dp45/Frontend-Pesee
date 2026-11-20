@@ -20,19 +20,17 @@
     </div>
 
     {#
-        - Les produits naissent sur le poste de pesée, qui les crée à la volée et les pousse à la
-          synchronisation. Le web n'en crée pas le référentiel, mais il en fixe le prix — c'est
-          ici qu'on paie, donc ici qu'on tarife.
-    #}
-    <twig:Alert variant="info" class="mb-6">
-        <twig:ux:icon name="lucide:info" class="size-4" />
-        <twig:Alert:Description>
-            Le prix se fixe <strong>ici, et seulement ici</strong> : le poste pèse, il ne tarife pas.
-            Un produit qu'un peseur crée arrive sans prix, et ses pesées ne valent rien tant que
-            personne ne l'a tarifé — le filtre « en attente de prix » les rassemble.
-        </twig:Alert:Description>
-    </twig:Alert>
+        - Les produits naissent sur le poste de pesée, qui les crée à la volée et les pousse à la synchronisation. Le web n'en crée pas le référentiel, mais il en fixe le prix — c'est ici qu'on paie, donc ici qu'on tarife.
 
+        <twig:Alert variant="info" class="mb-6">
+            <twig:ux:icon name="lucide:info" class="size-4" />
+            <twig:Alert:Description>
+                Le prix se fixe <strong>ici, et seulement ici</strong> : le poste pèse, il ne tarife pas.
+                Un produit qu'un peseur crée arrive sans prix, et ses pesées ne valent rien tant que
+                personne ne l'a tarifé — le filtre « en attente de prix » les rassemble.
+            </twig:Alert:Description>
+        </twig:Alert>
+    #}
     {#
         - Les filtres vivent DANS la table, plus dans un formulaire Twig au-dessus : ils écrivent dans
           la même URL que le tri et la pagination, donc un écran filtré se partage tel quel.
@@ -46,7 +44,6 @@
         sortMeta: sortMeta,
         modifiable: modifiable,
         supprimable: supprimable,
-        sites: sites,
         jeton: csrf_token('gestion'),
     }) }}></div>
 {% endblock %}

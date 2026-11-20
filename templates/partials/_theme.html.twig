@@ -1,0 +1,12 @@
+<script>
+    document.documentElement.classList.toggle(
+        'dark',
+        localStorage.theme === 'dark'
+            || (localStorage.theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    ) /*
+        - Appliqué AVANT le premier rendu, contre le flash blanc : ne doit pas attendre 'turbo:load'.
+        - 'light', 'dark' ou 'system' — tout le reste, clé absente comprise, suit le système, exactement
+          comme 'modules/theme.js'. Un seul partiel pour les deux gabarits racines : la connexion avait
+          sa propre copie, qui lisait 'system' comme « clair ».
+    */
+</script>

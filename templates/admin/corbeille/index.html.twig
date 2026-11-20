@@ -6,7 +6,7 @@
     <div class="mb-6">
         <h1 class="text-2xl font-semibold tracking-tight">Corbeille</h1>
         <p class="mt-1 text-sm text-muted-foreground">
-            Produits et planteurs supprimés, tous clients confondus.
+            Ce que l'application a mis de côté sans l'effacer, tous clients confondus.
         </p>
     </div>
 
@@ -18,29 +18,39 @@
     <twig:Alert variant="info" class="mb-6">
         <twig:ux:icon name="lucide:info" class="size-4" />
         <twig:Alert:Description>
-            Seuls les <strong>produits</strong> et les <strong>planteurs</strong> passent par ici : ce
-            sont les seuls que l'application supprime. Les pesées, les paiements et les écritures de
-            caisse sont de l'historique — rien ne les efface, et rien ne peut les effacer.
+            Seuls les <strong>produits</strong>, les <strong>planteurs</strong>, les
+            <strong>catégories</strong> et les <strong>tarifs transport</strong> passent par ici :
+            ce sont les seuls que l'application supprime. Les pesées, les paiements et les écritures
+            de caisse sont de l'historique — rien ne les efface, et rien ne peut les effacer.
             Restaurer remet l'élément dans les écrans de son entreprise ; supprimer définitivement est
             sans retour.
         </twig:Alert:Description>
     </twig:Alert>
 
-    <div class="mb-6 grid gap-4 sm:grid-cols-3">
+    {#
+        - UN COMPTEUR PAR TYPE, pris dans 'totaux' que l'API rend déjà complet. Les deux premiers
+          étaient écrits à la main : les catégories et les tarifs transport sont arrivés dans la corbeille sans
+          que personne ne rouvre cet écran, et le total ne correspondait plus à la somme affichée.
+    #}
+    {% set comptes = {
+        produit: { titre: 'Produits', icone: 'lucide:package', detail: 'référentiels de pesée' },
+        fournisseur: { titre: 'Planteurs', icone: 'lucide:users', detail: 'fiches' },
+        categorie: { titre: 'Catégories', icone: 'lucide:layers', detail: 'classes de planteurs' },
+        bareme: { titre: 'Tarifs transport', icone: 'lucide:truck', detail: 'façons de payer un trajet' }
+    } %}
+
+    <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {{ include('tableau_de_bord/_kpi.html.twig', {
             titre: 'Dans la corbeille', valeur: corbeille.total|default(0), unite: '',
             detail: 'tous clients confondus', icone: 'lucide:trash-2'
         }) }}
-        {{ include('partials/_fait.html.twig', {
-            titre: 'Produits', icone: 'lucide:package',
-            valeur: corbeille.totaux.produit|default(0),
-            detail: 'référentiels de pesée supprimés'
-        }) }}
-        {{ include('partials/_fait.html.twig', {
-            titre: 'Planteurs', icone: 'lucide:users',
-            valeur: corbeille.totaux.fournisseur|default(0),
-            detail: 'fiches supprimées'
-        }) }}
+        {% for cle, compte in comptes %}
+            {{ include('partials/_fait.html.twig', {
+                titre: compte.titre, icone: compte.icone,
+                valeur: attribute(corbeille.totaux|default({}), cle)|default(0),
+                detail: compte.detail
+            }) }}
+        {% endfor %}
     </div>
 
     {#

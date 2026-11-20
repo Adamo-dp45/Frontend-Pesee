@@ -23,7 +23,7 @@ final class ProduitController extends GestionController
     private const TRIS = ['codeproduit', 'libelle', 'prix', 'createdAt'];
 
     /* 'clé du formulaire' => 'filtre de l'API'. */
-    private const FILTRES = ['recherche' => 'recherche', 'site' => 'site', 'actif' => 'actif', 'prix' => 'prix'];
+    private const FILTRES = ['recherche' => 'recherche', 'actif' => 'actif', 'prix' => 'prix'];
 
     public function __construct(
         private readonly ApiHelper $api,
@@ -47,7 +47,6 @@ final class ProduitController extends GestionController
         ], $donnees['items']);
 
         return $this->render('produit/index.html.twig', $donnees + [
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
             'modifiable' => $this->isGranted('PRODUIT_MODIFIER'),
             'supprimable' => $this->isGranted('PRODUIT_SUPPRIMER'), // L'opérateur tarifie, il ne met pas à la corbeille
         ]);
@@ -57,15 +56,20 @@ final class ProduitController extends GestionController
         - Le poste de pesée crée ses produits à la volée, mais rien n'empêche de les déclarer ici
           avant sa mise en service : le prix est alors connu dès la première pesée, au lieu de
           rester à zéro jusqu'à ce qu'on y pense.
+
+        - RIEN NE DIT L'ENTREPRISE, et c'est voulu : le produit est remonté au-dessus des postes,
+          et l'API la déduit du compte qui crée. C'est sa seule valeur possible — un utilisateur
+          n'appartient qu'à une entreprise — et la laisser passer par la charge utile revenait à
+          accepter qu'on en désigne une autre, le POST n'ayant pas de sécurité par objet.
+
+        - Le produit est seul dans ce cas. Un planteur garde son champ « pont bascule » : son
+          créateur peut en tenir plusieurs, le choix est réel.
     */
     #[IsGranted('PRODUIT_CREER')]
     #[Route('/nouveau', name: 'new', methods: ['GET', 'POST'])]
     public function new(Request $request): Response
     {
-        $form = $this->createForm(ProduitFormType::class, null, [
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
-            'creation' => true,
-        ]);
+        $form = $this->createForm(ProduitFormType::class, null, ['creation' => true]);
         $form->handleRequest($request);
 
         if($form->isSubmitted() && $form->isValid()) {
@@ -77,7 +81,6 @@ final class ProduitController extends GestionController
                     'codeproduit' => $saisie['codeproduit'],
                     'prix' => $saisie['prix'],
                     'actif' => true,
-                    'site' => '/api/sites/' . $saisie['site'], // Relation en IRI
                 ]);
 
                 $this->addFlash('success', 'Produit créé.');

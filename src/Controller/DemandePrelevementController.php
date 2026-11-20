@@ -65,7 +65,7 @@ final class DemandePrelevementController extends GestionController
         }, $donnees['items']);
 
         return $this->render('prelevement/index.html.twig', $donnees + [
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
+            'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),
             'peutDemander' => $this->isGranted('DEMANDEPRELEVEMENT_CREER'),
         ]);
     }
@@ -170,7 +170,15 @@ final class DemandePrelevementController extends GestionController
     {
         $demande = $this->api->item('/api/demande_prelevements/' . $id);
 
-        $form = $this->createForm(TraiterPrelevementFormType::class, ['decision' => 'approbation']);
+        /*
+            - AUCUNE DÉCISION N'EST COCHÉE D'AVANCE. « Approuver » l'était : il suffisait d'ouvrir la
+              demande et de valider sans rien lire pour l'accorder, et ce geste-là ne se reprend
+              pas. Le montant, lui, reste pré-rempli — c'est un chiffre qu'on ajuste, pas une
+              décision qu'on prend.
+            - L'écran des retraits ne cochait déjà rien : les trois traitements disent maintenant
+              la même chose, et 'NotNull' refuse un envoi sans choix.
+        */
+        $form = $this->createForm(TraiterPrelevementFormType::class);
         $form->handleRequest($request);
 
         if($form->isSubmitted() && $form->isValid()) {
@@ -212,7 +220,7 @@ final class DemandePrelevementController extends GestionController
     /** @return array<int, string> */
     private function planteurs(): array
     {
-        return $this->options($this->api->collection('/api/fournisseurs', ['itemsPerPage' => 200]), 'nomComplet');
+        return $this->options($this->api->all('/api/fournisseurs'), 'nomComplet');
     }
 
     /*
@@ -229,19 +237,36 @@ final class DemandePrelevementController extends GestionController
           de l'opérateur borne déjà la liste, et l'API refuse le couple dépareillé en nommant le
           poste du planteur.
     */
+    /*
+        - LE PRIX AFFICHÉ EST CELUI DU PRODUIT, et le libellé le dit maintenant. Il ne peut pas
+          être celui du planteur : on choisit les deux dans LE MÊME formulaire, et le planteur
+          n'est pas encore connu quand cette liste se construit.
+
+        - Avant, le libellé se lisait « Hévéa — 400 F le kilo » juste à côté d'une aide qui
+          annonçait cette valeur comme la borne du taux. Depuis les catégories, c'est faux : un
+          planteur payé 450 F peut épargner 420, et un planteur payé 200 F ne le peut pas. On
+          nomme donc ce que ce nombre est, et l'API tranche avec le vrai prix.
+
+        - Les produits sans prix sont écartés : aucun planteur n'en touche quoi que ce soit, et
+          un prélèvement dessus ne mettrait jamais un franc de côté.
+    */
     /** @return array<int, string> */
     private function produits(): array
     {
         $options = [];
 
-        foreach($this->api->collection('/api/produits', ['itemsPerPage' => 200]) as $produit) {
+        foreach($this->api->all('/api/produits') as $produit) {
             $prix = (int) ($produit['prix'] ?? 0);
 
             if($prix <= 0) {
                 continue;
             }
 
-            $options[(int) $produit['id']] = sprintf('%s — %s F le kilo', (string) $produit['libelle'], number_format($prix, 0, ',', ' '));
+            $options[(int) $produit['id']] = sprintf(
+                '%s — produit à %s F le kilo',
+                (string) $produit['libelle'],
+                number_format($prix, 0, ',', ' ')
+            );
         }
 
         return $options;

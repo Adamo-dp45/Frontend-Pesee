@@ -8,7 +8,7 @@ use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
-use Symfony\Component\Validator\Constraints\GreaterThan;
+use Symfony\Component\Validator\Constraints\PositiveOrZero;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\NotNull;
@@ -58,11 +58,44 @@ class FournisseurFormType extends AbstractType
                 'placeholder' => '— Aucun —',
                 'required' => false,
             ])
-            ->add('prixtransport', IntegerType::class, [
-                'label' => 'Prix du transport au kilo (F CFA)',
-                'help' => 'Pour les planteurs qui amènent eux-mêmes leur récolte : ce prix leur est payé EN PLUS de ce qu\'elle vaut. Laisser vide si on ne leur paie pas le transport.',
+            /*
+                - SON BARÈME DE TRANSPORT, à la place du prix au kilo qu'on saisissait ici. Un prix
+                  sur une fiche ne se partageait pas : vingt planteurs du même village donnaient
+                  vingt saisies à tenir d'accord à la main.
+            */
+            ->add('baremeTransport', ChoiceType::class, [
+                'label' => 'Tarif transport',
+                'help' => 'Pour les planteurs qui amènent eux-mêmes leur récolte : il leur est payé EN PLUS de ce qu\'elle vaut. Vide, ils suivent celui de leur catégorie — et à défaut, on ne leur paie pas de transport.',
+                'choices' => array_flip($options['baremes']), // 'options()' rend 'id => libellé', ChoiceType attend l'inverse
+                'placeholder' => '— Aucun tarif propre —',
                 'required' => false,
-                'constraints' => [new GreaterThan(0)],
+            ])
+            /*
+                - LA DISTANCE DE SON TRAJET. Elle ne sert qu'aux barèmes par tranches, et elle leur
+                  est indispensable : l'API refuse de rattacher un tel barème à un planteur qui n'en
+                  a pas, sinon son transport resterait à zéro sans que rien ne le dise.
+            */
+            ->add('distanceKm', IntegerType::class, [
+                'label' => 'Distance du trajet (km)',
+                'help' => 'Obligatoire si son tarif se calcule par tranches de kilomètres.',
+                'required' => false,
+                'constraints' => [new PositiveOrZero()],
+            ])
+            /*
+                - SA CLASSE, et donc son prix. Facultative : la quasi-totalité des planteurs reste au
+                  prix du produit, et les forcer dans une catégorie « ordinaire » n'apporterait qu'une
+                  ligne de plus à tenir.
+
+                - MODIFIABLE À TOUT MOMENT, contrairement au pont bascule : reclasser quelqu'un est
+                  une décision qu'on prend après l'avoir vu livrer, pas à son inscription. Les pesées
+                  non encore payées suivent — l'API les revalorise.
+            */
+            ->add('categorie', ChoiceType::class, [
+                'label' => 'Catégorie',
+                'help' => 'Elle fixe son prix au kilo sur les produits que sa grille tarife. Sans catégorie, il est payé au prix du produit.',
+                'choices' => array_flip($options['categories']), // 'options()' rend 'id => libellé', ChoiceType attend l'inverse
+                'placeholder' => '— Aucune catégorie —',
+                'required' => false,
             ])
         ;
 
@@ -85,6 +118,8 @@ class FournisseurFormType extends AbstractType
             'csrf_token_id' => 'fournisseur',
             'sites' => [],
             'reseaux' => [],
+            'baremes' => [],
+            'categories' => [],
             'creation' => false,
         ]);
     }

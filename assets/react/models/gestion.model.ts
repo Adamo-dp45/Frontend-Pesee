@@ -28,13 +28,61 @@ export interface UserBref {
     email?: string
 }
 
+/* Les trois façons de facturer un trajet. L'API rend aussi le libellé, déjà traduit. */
+export type ModeTransport = 'AU_KILO' | 'FORFAIT' | 'TRANCHES'
+
+/*
+    - Un barème de transport. Les tranches n'arrivent que sur la FICHE ('read:…:item') : une suite
+      d'intervalles ne tient pas dans une cellule de liste, et c'est sa cohérence qu'on vient voir.
+*/
+export interface BaremeTransport {
+    id: number
+    libelle: string
+    mode: ModeTransport
+    modeLibelle: string | null
+    /* Mode « au kilo » seulement, nul ailleurs. */
+    prixAuKilo: number | null
+    /* Mode « forfait » seulement, nul ailleurs. */
+    montant: number | null
+    createdAt: string | null
+}
+
+/* Réduit à ce que la fiche d'un planteur affiche de son barème. */
+export interface BaremeBref {
+    id: number
+    libelle: string
+    createdAt: string | null
+}
+
+/*
+    - Une classe de planteurs. La grille de tarifs n'arrive que sur la FICHE ('read:…:item'), jamais
+      sur la liste : une collection par ligne ferait une requête par ligne.
+*/
+export interface CategorieFournisseur {
+    id: number
+    libelle: string
+    description: string | null
+    planteursCount: number
+    /* Ce qu'elle paie pour le trajet de ses planteurs qui n'ont pas de barème propre. */
+    baremeTransport: BaremeBref | null
+    createdAt: string | null
+}
+
+/* Réduite à ce que la liste et le formulaire du planteur affichent. */
+export interface CategorieBref {
+    id: number
+    libelle: string
+    createdAt: string | null
+}
+
 export interface Produit extends AvecPesees {
     id: number
     codeproduit: string | null
     libelle: string
     prix: number
     actif: boolean
-    site: SiteBref | null
+    /* Quand le prix a bougé pour la dernière fois. 'updatedAt' ne repond pas : il bouge aussi sur un libellé. */
+    prixModifieAt: string | null
     createdAt: string | null
 }
 
@@ -47,11 +95,23 @@ export interface Fournisseur extends AvecPesees {
     contact1: string | null
     contact2: string | null
     reseau: ReseauMobile | null
-    prixtransport: number | null
+    /* Son barème de transport, ou null : on ne paie pas de trajet à la plupart des planteurs. */
+    baremeTransport: BaremeBref | null
+    /* La distance de son trajet. Elle ne sert qu'aux barèmes par tranches, qui l'exigent. */
+    distanceKm: number | null
     statut: Statut
     site: SiteBref | null
+    /* Nulle pour la quasi-totalité des planteurs : ils sont payés au prix du produit. */
+    categorie: CategorieBref | null
+    /* Ce que l'entreprise lui doit. Zéro quand il n'a jamais épargné : l'absence de compte se lit comme un solde nul. */
+    soldeEpargne: number
+    /* Pourquoi ses pesées ne peuvent pas être réglées, ou null. */
+    motifBloquant: string | null
     /* Renseigné quand le planteur ne peut pas être payé : numéro absent, réseau inconnu… */
     motifNonPayable: string | null
+    /* Le barème qui s'applique VRAIMENT, celui de sa catégorie compris. 'baremeTransport' ne porte que le sien. */
+    transportApplique: string | null
+    motifTransportIndisponible: string | null
     createdAt: string | null
 }
 
@@ -129,6 +189,8 @@ export interface Paiement {
     montantproduit: number
     montanttransport: number
     statut: StatutPaiement
+    /* Traduit par l'API, comme le mode : l'écran n'a pas à tenir un second dictionnaire des états. */
+    statutLibelle: string
     modeReglement: ModeReglement
     modeReglementLibelle: string
     /* Nuls pour un règlement en espèces : des billets ne vont à aucun numéro. */
@@ -145,6 +207,13 @@ export interface Paiement {
     /* NUL POUR UN RETRAIT D'ÉPARGNE : depuis le retrait, un versement n'est plus forcément
        adossé à une pesée. L'écran doit le dire, sinon la ligne a l'air orpheline. */
     operation: { id: number; numticket: string | null } | null
+    /* LA RÉFÉRENCE CHEZ LA PASSERELLE, et non la nôtre : c'est elle qu'on lui donne quand un
+       versement reste en vol et qu'il faut lui demander ce qu'il est devenu. Nulle pour des
+       espèces ou un chèque, qui ne passent par aucune passerelle. */
+    gatewayTransactionId: string | null
+    /* Qui a engagé l'argent. Nul quand c'est un automatisme : la réconciliation, ou le
+       remboursement d'un versement échoué. */
+    initiePar: UserBref | null
 }
 
 export type StatutDemande = 'EN_ATTENTE' | 'APPROUVEE' | 'REJETEE' | 'ANNULEE'
@@ -233,13 +302,23 @@ export interface MouvementCaisse {
     caisse: TypeCaisse
     caisseLibelle: string
     sens: SensMouvement
+    sensLibelle: string
     type: string
+    /* TRADUIT PAR L'API. La table en tenait sa propre version : deux énoncés de la même liste,
+       dont l'un ne connaîtrait pas la prochaine nature de mouvement et afficherait sa constante
+       brute — sans que rien ne casse, donc sans que personne ne le voie. */
+    typeLibelle: string
     montant: number
     soldeAvant: number
     soldeApres: number
     motif: string | null
     site: SiteBref | null
     effectuePar: UserBref | null
+    /* CE QUI A CAUSÉ L'ÉCRITURE, quand elle vient d'un versement ou d'une demande de solde
+       accordée. Nuls pour une recharge, qui ne tient à rien d'autre. C'est par eux qu'on
+       remonte d'une sortie de caisse à ce qui l'a décidée. */
+    paiement: { id: number; reference: string; montant: number } | null
+    demandeSolde: { id: number } | null
     createdAt: string
 }
 

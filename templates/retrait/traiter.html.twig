@@ -3,80 +3,78 @@
 {% block title %}Traiter la demande{% endblock %}
 
 {% block body %}
-    <div class="max-w-xl">
-        <div class="mb-6">
-            <a href="{{ path('retrait.index') }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
-                ← Retour aux retraits
-            </a>
-            <h1 class="mt-2 text-2xl font-semibold tracking-tight">Traiter la demande</h1>
-            <p class="mt-1 text-sm text-muted-foreground">
-                {{ demande.fournisseur.nomComplet ?? 'Planteur inconnu' }} ·
-                {{ demande.site.libellesite ?? 'Pont bascule inconnu' }} ·
-                demandée le {{ demande.createdAt|date('d/m/Y à H:i') }}
-            </p>
-        </div>
+<div class="mb-6">
+    <a href="{{ path('retrait.index') }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
+        ← Retour aux retraits
+    </a>
+    <h1 class="mt-2 text-2xl font-semibold tracking-tight">Traiter la demande</h1>
+    <p class="mt-1 text-sm text-muted-foreground">
+        {{ demande.fournisseur.nomComplet ?? 'Planteur inconnu' }} ·
+        {{ demande.site.libellesite ?? 'Pont bascule inconnu' }} ·
+        demandée le {{ demande.createdAt|date('d/m/Y à H:i') }}
+    </p>
+</div>
 
-        {#
-            - Ce qu'il faut avoir sous les yeux pour décider : ce qu'il réclame, et ce qu'il a. Sans
-              le second, l'administrateur accorde à l'aveugle une somme qui n'existe peut-être pas.
-        #}
-        <twig:Card class="mb-4">
-            <twig:Card:Header>
-                <twig:Card:Title>Ce qui est demandé</twig:Card:Title>
-            </twig:Card:Header>
-            <twig:Card:Content class="grid gap-3 sm:grid-cols-2">
-                {{ include('partials/_donnee.html.twig', {
-                    libelle: 'Montant demandé',
-                    valeur: demande.montantDemande|number_format(0, ',', ' ') ~ ' F'
-                }) }}
-                {{ include('partials/_donnee.html.twig', {
-                    libelle: 'Épargne du planteur',
-                    valeur: (demande.fournisseur.soldeEpargne|default(0))|number_format(0, ',', ' ') ~ ' F'
-                }) }}
-                {{ include('partials/_donnee.html.twig', { libelle: 'Demandée par', valeur: demande.demandePar.nomComplet ?? null }) }}
-            </twig:Card:Content>
-            {% if demande.motif %}
-                <twig:Card:Footer>
-                    <p class="text-sm text-muted-foreground">{{ demande.motif }}</p>
-                </twig:Card:Footer>
-            {% endif %}
-        </twig:Card>
+{#
+    - Ce qu'il faut avoir sous les yeux pour décider : ce qu'il réclame, et ce qu'il a. Sans
+        le second, l'administrateur accorde à l'aveugle une somme qui n'existe peut-être pas.
+#}
+<twig:Card class="mb-4">
+    <twig:Card:Header>
+        <twig:Card:Title>Ce qui est demandé</twig:Card:Title>
+    </twig:Card:Header>
+    <twig:Card:Content class="grid gap-3 sm:grid-cols-2">
+        {{ include('partials/_donnee.html.twig', {
+            libelle: 'Montant demandé',
+            valeur: demande.montantDemande|number_format(0, ',', ' ') ~ ' F'
+        }) }}
+        {{ include('partials/_donnee.html.twig', {
+            libelle: 'Épargne du planteur',
+            valeur: (demande.fournisseur.soldeEpargne|default(0))|number_format(0, ',', ' ') ~ ' F'
+        }) }}
+        {{ include('partials/_donnee.html.twig', { libelle: 'Demandée par', valeur: demande.demandePar.nomComplet ?? null }) }}
+    </twig:Card:Content>
+    {% if demande.motif %}
+        <twig:Card:Footer>
+            <p class="text-sm text-muted-foreground">{{ demande.motif }}</p>
+        </twig:Card:Footer>
+    {% endif %}
+</twig:Card>
 
-        {% if demande.montantDemande > (demande.fournisseur.soldeEpargne|default(0)) %}
-            <twig:Alert variant="warning" class="mb-4">
-                <twig:ux:icon name="lucide:triangle-alert" class="size-4" />
-                <twig:Alert:Title>Il demande plus qu'il n'a</twig:Alert:Title>
-                <twig:Alert:Description>
-                    Son épargne ne couvre pas cette somme. Accordez moins, ou refusez : le guichet
-                    refuserait de toute façon, et le planteur l'apprendrait là-bas.
-                </twig:Alert:Description>
-            </twig:Alert>
-        {% endif %}
+{% if demande.montantDemande > (demande.fournisseur.soldeEpargne|default(0)) %}
+    <twig:Alert variant="warning" class="mb-4">
+        <twig:ux:icon name="lucide:triangle-alert" class="size-4" />
+        <twig:Alert:Title>Il demande plus qu'il n'a</twig:Alert:Title>
+        <twig:Alert:Description>
+            Son épargne ne couvre pas cette somme. Accordez moins, ou refusez : le guichet
+            refuserait de toute façon, et le planteur l'apprendrait là-bas.
+        </twig:Alert:Description>
+    </twig:Alert>
+{% endif %}
 
-        <twig:Alert class="mb-4">
-            <twig:ux:icon name="lucide:info" class="size-4" />
-            <twig:Alert:Description>
-                Accorder n'écrit <strong>aucun mouvement</strong> : cela autorise un versement que
-                l'opérateur fera au guichet. L'épargne et la caisse ne baisseront qu'à ce
-                moment-là, et du même montant.
-            </twig:Alert:Description>
-        </twig:Alert>
+<twig:Alert class="mb-4">
+    <twig:ux:icon name="lucide:info" class="size-4" />
+    <twig:Alert:Description>
+        Accorder n'écrit <strong>aucun mouvement</strong> : cela autorise un versement que
+        l'opérateur fera au guichet. L'épargne et la caisse ne baisseront qu'à ce
+        moment-là, et du même montant.
+    </twig:Alert:Description>
+</twig:Alert>
 
-        <twig:Card>
-            <twig:Card:Content class="pt-6">
-                {{ form_start(form) }}
-                    {{ form_errors(form) }}
-                    <div class="grid gap-4">
-                        {{ form_row(form.decision) }}
-                        {{ form_row(form.montantAccorde) }}
-                        {{ form_row(form.motifRejet) }}
-                    </div>
-                    <div class="mt-6 flex items-center justify-end gap-3 border-t border-border pt-4">
-                        <a href="{{ path('retrait.index') }}" class="btn btn-secondary">Annuler</a>
-                        <button class="btn btn-primary">Enregistrer la décision</button>
-                    </div>
-                {{ form_end(form) }}
-            </twig:Card:Content>
-        </twig:Card>
-    </div>
+<twig:Card>
+    <twig:Card:Content class="pt-6">
+        {{ form_start(form) }}
+            {{ form_errors(form) }}
+            <div class="grid gap-4">
+                {{ form_row(form.decision) }}
+                {{ form_row(form.montantAccorde) }}
+                {{ form_row(form.motifRejet) }}
+            </div>
+            <div class="mt-6 flex items-center justify-end gap-3 border-t border-border pt-4">
+                <a href="{{ path('retrait.index') }}" class="btn btn-secondary">Annuler</a>
+                <button class="btn btn-primary">Enregistrer la décision</button>
+            </div>
+        {{ form_end(form) }}
+    </twig:Card:Content>
+</twig:Card>
 {% endblock %}

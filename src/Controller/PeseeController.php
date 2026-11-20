@@ -2,8 +2,10 @@
 
 namespace App\Controller;
 
+use App\Domain\Builder\TableQueryBuilder;
 use App\Domain\Helper\ApiHelper;
 use App\Domain\Helper\TableHelper;
+use App\Security\Exception\ApiException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -24,14 +26,23 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class PeseeController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */
-    private const TRIS = ['peseeAt2', 'montantdu', 'numticket'];
+    private const TRIS = ['peseeAt2', 'poidsnet', 'montantdu', 'numticket'];
 
-    /* 'clé du formulaire' => 'filtre de l'API'. */
-    private const FILTRES = ['recherche' => 'numticket', 'site' => 'site', 'fournisseur' => 'fournisseur'];
+    /*
+        - 'clé du formulaire' => 'filtre de l'API'. La période n'y figure pas : elle ne se relaie
+          pas, elle se TRADUIT en deux bornes sur 'peseeAt2' — voir 'bornes()'.
+    */
+    private const FILTRES = [
+        'recherche' => 'numticket',
+        'site' => 'site',
+        'fournisseur' => 'fournisseur',
+        'produit' => 'produit',
+    ];
 
     public function __construct(
         private readonly ApiHelper $api,
-        private readonly TableHelper $table
+        private readonly TableHelper $table,
+        private readonly TableQueryBuilder $tableQuery
     )
     {
     }
@@ -48,29 +59,138 @@ final class PeseeController extends GestionController
     #[IsGranted('PAIEMENT_PAYER')] // L'écran n'existe que pour verser : le consulter sans pouvoir payer n'a pas de sens
     public function aPayer(Request $request): Response
     {
-        $donnees = $this->table->handleRelated(
-            '/api/operations',
-            $request->query->all(),
-            /*
-                - Un filtre à plusieurs valeurs se passe en TABLEAU sous la clé simple, jamais sous
-                  'statutReglement[]' : le client HTTP échappe les crochets de la clé puis ajoute ses
-                  propres indices, et l'API reçoit un paramètre qu'elle ne reconnaît pas. Elle
-                  l'ignore alors en silence — la liste rendait aussi les pesées déjà soldées.
-            */
-            ['statut' => 'TERMINEE', 'statutReglement' => ['NON_PAYE', 'PARTIEL']],
-            self::FILTRES,
-            self::TRIS
-        );
+        /*
+            - Un filtre à plusieurs valeurs se passe en TABLEAU sous la clé simple, jamais sous
+              'statutReglement[]' : le client HTTP échappe les crochets de la clé puis ajoute ses
+              propres indices, et l'API reçoit un paramètre qu'elle ne reconnaît pas. Elle
+              l'ignore alors en silence — la liste rendait aussi les pesées déjà soldées.
+        */
+        $fixes = ['statut' => 'TERMINEE', 'statutReglement' => ['NON_PAYE', 'PARTIEL']] + $this->bornes($request);
+
+        $donnees = $this->table->handleRelated('/api/operations', $request->query->all(), $fixes, self::FILTRES, self::TRIS);
 
         /* Chaque ligne porte ses URL, composées ici : React n'en fabrique aucune, le routeur reste la seule source des chemins. */
         $donnees['items'] = array_map(fn(array $pesee): array => $pesee + [
             'url' => $this->generateUrl('pesee.voir', ['id' => $pesee['id']]),
             'urlPaiement' => $this->generateUrl('paiement.new', ['operation' => $pesee['id']]),
+            /*
+                - L'URL DE LA MODALE EMPORTE LES FILTRES COURANTS : c'est par elle que le contrôleur
+                  saura où revenir. Sans eux, verser renvoyait sur la file nue — période perdue,
+                  planteur perdu, page perdue, le suivant devant soi.
+            */
+            'urlVersement' => $this->generateUrl('pesee.verser', ['id' => $pesee['id']] + $request->query->all()),
         ], $donnees['items']);
 
         return $this->render('pesee/a_payer.html.twig', $donnees + [
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
+            /*
+                - LES TOTAUX REÇOIVENT EXACTEMENT LES PARAMÈTRES DE LA LISTE, construits par le même
+                  code et envoyés au même vocabulaire de filtres. C'est la seule façon de garantir
+                  qu'ils décrivent la liste qu'on a sous les yeux : un total qui porterait sur une
+                  autre sélection ne lèverait rien, il afficherait un chiffre faux.
+
+                - Et surtout, ils ne se recomposent PAS en additionnant les lignes : une page est
+                  plafonnée à cent lignes et tronquée en silence. C'est la base qui compte.
+            */
+            'totaux' => $this->api->item('/api/stats/a-payer', $this->criteres($request) + $fixes)['totaux'] ?? [],
+            'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),
+            /*
+                - 'all()' et non 'collection()' : l'API plafonne une page à cent lignes et tronque en
+                  silence. Le cent unième planteur manquerait à la liste déroulante sans qu'une
+                  erreur ne le dise, et le filtrer deviendrait impossible depuis cet écran.
+            */
+            'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomComplet'),
+            'produits' => $this->options($this->api->all('/api/produits'), 'libelle'),
         ]);
+    }
+
+    /*
+        - VERSER SANS QUITTER LA FILE. La modale de l'écran poste ici ; le formulaire complet reste
+          à 'paiement.new' pour les cas qui demandent du contexte — la caisse du poste, l'historique
+          des versements de la pesée.
+
+        - ELLE REDIRIGE TOUJOURS, succès comme refus, et revient sur la file AVEC SES FILTRES : dans
+          cette application un POST ne rend jamais une vue, Turbo l'avalerait. Un refus de l'API
+          revient donc en bandeau plutôt que sous le champ. C'est le prix de la simplicité, et il
+          est tenable parce que la modale empêche d'avance les deux refus courants : elle borne
+          chaque part à ce qui reste à engager, et ferme le mobile money quand le planteur n'a pas
+          de numéro.
+
+        - LE MONTANT N'EST PAS JUGÉ ICI. C'est l'API qui connaît la retenue, le déjà versé et le
+          déjà engagé ; un contrôle maison accepterait ce qu'elle refuse, ou l'inverse.
+    */
+    #[Route('/{id<\d+>}/versement', name: 'verser', methods: ['POST'])]
+    #[IsGranted('PAIEMENT_PAYER')]
+    public function verser(int $id, Request $request): Response
+    {
+        /* On revient d'où l'on vient : la période, le planteur et la page voyagent dans l'URL du formulaire. */
+        $retour = $this->redirectToRoute('pesee.a_payer', $request->query->all());
+
+        if(!$this->jetonValide($request)) {
+            $this->addFlash('danger', self::JETON_INVALIDE);
+
+            return $retour;
+        }
+
+        $mode = (string) $request->request->get('modeReglement', 'ESPECES');
+
+        try {
+            $this->api->post('/api/paiements', [
+                'operationId' => $id,
+                'montantProduit' => (int) $request->request->get('montantProduit', 0),
+                'montantTransport' => (int) $request->request->get('montantTransport', 0),
+                'modeReglement' => $mode,
+                /* Vides pour les espèces : des billets ne vont à aucun numéro, et l'API refuse un champ sans objet. */
+                'numeroDestinataire' => $this->ouRien($request, 'numeroDestinataire'),
+                'reseau' => $this->ouRien($request, 'reseau'),
+                'numeroCheque' => $this->ouRien($request, 'numeroCheque'),
+            ]);
+
+            $this->addFlash('success', $this->messageVersement($mode));
+        } catch(ApiException $e) {
+            $this->addFlash('danger', $e->getMessage());
+        }
+
+        return $retour;
+    }
+
+    /* Une chaîne non vide, ou rien du tout : une chaîne vide n'est pas la même chose qu'un champ absent. */
+    private function ouRien(Request $request, string $champ): ?string
+    {
+        $valeur = trim((string) $request->request->get($champ, ''));
+
+        return $valeur === '' ? null : $valeur;
+    }
+
+    /**
+     * Les paramètres d'API du résultat filtré, identiques à ceux de la liste.
+     *
+     * @return array<string, mixed>
+     */
+    private function criteres(Request $request): array
+    {
+        return $this->tableQuery->buildParams($request->query->all(), self::FILTRES, self::TRIS);
+    }
+
+    /**
+     * La période, traduite en deux bornes sur la date de SORTIE du camion.
+     *
+     * Le filtre de table écrit 'periode_debut' et 'periode_fin' dans l'URL ; l'API attend les
+     * bornes du 'DateFilter'. La traduction vit ici, une fois, et sert à la liste comme au total.
+     *
+     * La borne haute couvre la journée entière : sans l'heure, « au 20/11 » s'arrête à minuit et
+     * laisse dehors toutes les pesées du jour qu'on vient de demander.
+     *
+     * @return array<string, string>
+     */
+    private function bornes(Request $request): array
+    {
+        $debut = trim((string) $request->query->get('periode_debut', ''));
+        $fin = trim((string) $request->query->get('periode_fin', ''));
+
+        return array_filter([
+            'peseeAt2[after]' => $debut !== '' ? $debut : null,
+            'peseeAt2[before]' => $fin !== '' ? $fin . ' 23:59:59' : null,
+        ], static fn(?string $borne): bool => $borne !== null);
     }
 
     #[Route('/{id<\d+>}', name: 'voir', methods: ['GET'])]

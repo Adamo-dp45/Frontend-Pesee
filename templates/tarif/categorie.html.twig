@@ -1,0 +1,37 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Tarifs — {{ categorie.libelle }}{% endblock %}
+
+{% block body %}
+    <a href="{{ path('tarif.index') }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
+        ← Tous les tarifs
+    </a>
+
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6 mt-2">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight">{{ categorie.libelle }}</h1>
+            <p class="text-sm text-muted-foreground mt-1">
+                {#
+                    - LA PORTÉE EN TÊTE, avant la grille : une case changée ici vaut pour tous ces
+                      planteurs à la fois, sur tous les postes. C'est le nombre qu'on veut avoir lu
+                      avant de taper un prix, pas après.
+                #}
+                {{ categorie.planteursCount|default(0) }} planteur{{ categorie.planteursCount|default(0) > 1 ? 's' : '' }} dans cette catégorie.
+                {{ categorie.description ?? '' }}
+            </p>
+        </div>
+
+        <twig:Button as="a" href="{{ path('categorie.show', { id: categorie.id }) }}" variant="outline" size="sm">
+            <twig:ux:icon name="lucide:file-text" class="size-4" />
+            Sa fiche
+        </twig:Button>
+    </div>
+
+    {{ include('partials/_grille_tarifs.html.twig', {
+        titre: 'Grille de tarifs',
+        description: 'Le prix au kilo payé aux planteurs de cette catégorie. Une case <strong>vide</strong> n\'est pas un prix à zéro : elle fait retomber sur le prix du produit, rappelé en dessous.',
+        lignes: lignes,
+        modifiable: modifiable,
+        action: path('tarif.categorie_apercu', { id: categorie.id })
+    }) }}
+{% endblock %}

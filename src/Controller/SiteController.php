@@ -87,7 +87,7 @@ final class SiteController extends GestionController
     public function new(Request $request): Response
     {
         $form = $this->createForm(SiteFormType::class, null, [
-            'entreprises' => $this->options($this->api->collection('/api/entreprises', ['itemsPerPage' => 200]), 'nom'),
+            'entreprises' => $this->options($this->api->all('/api/entreprises'), 'nom'),
             'creation' => true,
         ]);
         $form->handleRequest($request);
@@ -162,7 +162,7 @@ final class SiteController extends GestionController
             'renouvelable' => $this->isGranted('SITE_CREER'), // Mettre en service et remettre en service, c'est le même geste
             // Pour le sélecteur d'opérateur : seul celui qui affecte a besoin de la liste
             'operateurs' => $attribuable
-                ? $this->api->collection('/api/users', ['itemsPerPage' => 200])
+                ? $this->api->all('/api/users')
                 : [],
             /*
                 - Les dernières pesées du poste : c'est le signe de vie qu'on vient chercher ici. Le

@@ -1,23 +1,34 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Caisse{% endblock %}
+{% block title %}Trésorerie{% endblock %}
 
 {% block body %}
     <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
-            <h1 class="text-2xl font-semibold tracking-tight">Caisse</h1>
+            <h1 class="text-2xl font-semibold tracking-tight">Trésorerie</h1>
             <p class="text-sm text-muted-foreground mt-1">
-                L'entreprise tient trois caisses — les espèces, le flotte mobile money et le compte
-                en banque — et dote les deux premières chez ses ponts bascules ; la banque reste à
-                elle seule. Aucune ne se convertit en une autre.
+                Ce qu'on a, à l'instant. L'entreprise tient trois caisses — les espèces, le flotte
+                mobile money et le compte en banque — et dote les deux premières chez ses ponts
+                bascules ; la banque reste à elle seule. Aucune ne se convertit en une autre.
             </p>
         </div>
-        {% if rechargeable %}
-            <twig:Button as="a" href="{{ path('caisse.recharge') }}" size="sm">
-                <twig:ux:icon name="lucide:plus" class="size-4" />
-                Recharger le solde
+        <div class="flex flex-wrap items-center gap-2">
+            {#
+                - CE QUI EST ENTRÉ ET SORTI se lit ailleurs, et le lien est là pour qu'on ne le
+                  cherche pas : un solde ne dit jamais d'où il vient. Le grand livre y est porté
+                  avec sa période et ses totaux, ce que cet écran ne saurait pas faire.
+            #}
+            <twig:Button as="a" href="{{ path('bilan.caisses') }}" variant="outline" size="sm">
+                <twig:ux:icon name="lucide:book-open" class="size-4" />
+                Grand livre
             </twig:Button>
-        {% endif %}
+            {% if rechargeable %}
+                <twig:Button as="a" href="{{ path('caisse.recharge') }}" size="sm">
+                    <twig:ux:icon name="lucide:plus" class="size-4" />
+                    Recharger le solde
+                </twig:Button>
+            {% endif %}
+        </div>
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mb-6">
@@ -102,6 +113,11 @@
     <twig:Card class="mb-6">
         <twig:Card:Header>
             <twig:Card:Title>Caisse de chaque pont bascule</twig:Card:Title>
+            <twig:Card:Description>
+                C'est d'ici qu'on dote un poste : ouvrir sa fiche, et lui attribuer des espèces ou du
+                flotte pris sur le solde de l'entreprise. L'argent se déplace, il ne se crée pas — ce
+                qu'un poste reçoit, l'entreprise le perd, et le grand livre porte les deux écritures.
+            </twig:Card:Description>
         </twig:Card:Header>
         <twig:Card:Content class="p-0">
             <div class="overflow-x-auto">
@@ -139,7 +155,7 @@
                             </twig:Table:Row>
                         {% else %}
                             <twig:Table:Row>
-                                <twig:Table:Cell colspan="6" class="text-center text-muted-foreground py-8">
+                                <twig:Table:Cell colspan="7" class="text-center text-muted-foreground py-8">
                                     Aucun pont bascule dans votre périmètre
                                 </twig:Table:Cell>
                             </twig:Table:Row>
@@ -150,26 +166,4 @@
         </twig:Card:Content>
     </twig:Card>
 
-    <twig:Card>
-        <twig:Card:Header>
-            <twig:Card:Title>Grand livre</twig:Card:Title>
-            <twig:Card:Description>
-                Chaque écriture porte le solde avant et après. Une dotation apparaît deux fois :
-                un débit chez l'entreprise, un crédit chez le site — l'argent se déplace, il ne se crée pas.
-            </twig:Card:Description>
-        </twig:Card:Header>
-        <twig:Card:Content>
-            {#
-                - Les filtres vivent DANS la table : ils écrivent dans la même URL que le tri et la
-                  pagination, donc un grand livre filtré se partage tel quel.
-            #}
-            <div {{ react_component('Caisse/TableMouvements', {
-                items: items,
-                meta: meta,
-                queryParams: queryParams,
-                sortMeta: sortMeta,
-                sites: sites,
-            }) }}></div>
-        </twig:Card:Content>
-    </twig:Card>
 {% endblock %}

@@ -1,0 +1,58 @@
+{#
+    - Le partiel partagé par 'new' et 'edit'. Les trois champs de mode sont TOUS affichés : on ne
+      cache pas la règle derrière un affichage conditionnel. L'API refuse ceux que le mode ne porte
+      pas, et son message nomme le mode — ce qui l'apprend au lieu de la masquer.
+#}
+<twig:Card>
+    <twig:Card:Content class="pt-6">
+        {{ form_start(form) }}
+            {{ form_errors(form) }}
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {{ form_row(form.libelle) }}
+                {{ form_row(form.mode) }}
+                {{ form_row(form.prixAuKilo) }}
+                {{ form_row(form.montant) }}
+            </div>
+
+            <div class="mt-6 border-t border-border pt-4">
+                <h2 class="mb-1 text-sm font-medium">Tranches de kilomètres</h2>
+                <p class="mb-3 text-xs text-muted-foreground">
+                    Mode « par tranches » seulement. Les intervalles doivent se suivre <strong>sans trou
+                    ni recouvrement</strong>, partir de 0, et la <strong>dernière</strong> doit rester
+                    sans kilomètre de fin — sinon un trajet plus long ne trouverait aucun montant.
+                </p>
+
+                <div class="grid gap-3" data-collection="{{ form_widget(form.tranches.vars.prototype)|e('html_attr') }}">
+                    <div data-collection-lignes class="grid gap-3">
+                        {% for tranche in form.tranches %}
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-md border border-border p-3">
+                                {{ form_row(tranche.kmMin) }}
+                                {{ form_row(tranche.kmMax) }}
+                                {{ form_row(tranche.montant) }}
+                            </div>
+                        {% endfor %}
+                        {#
+                            - Les lignes sont rendues une à une juste au-dessus ; sans ceci, le champ reste
+                              « non rendu » et 'form_end' le ressort une SECONDE fois, sous les boutons.
+                              Le doublon est muet : un second bloc de tranches, vide, que personne ne
+                              remplit, mais qui part quand même au serveur.
+                        #}
+                        {% do form.tranches.setRendered %}
+                    </div>
+
+                    <div>
+                        <button type="button" class="btn btn-secondary text-xs" data-collection-ajouter>
+                            Ajouter une tranche
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-end gap-3 border-t border-border pt-4">
+                <a href="{{ path('bareme.index') }}" class="btn btn-secondary">Annuler</a>
+                <button class="btn btn-primary">{{ button }}</button>
+            </div>
+        {{ form_end(form) }}
+    </twig:Card:Content>
+</twig:Card>

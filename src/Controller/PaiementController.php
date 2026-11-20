@@ -4,7 +4,6 @@ namespace App\Controller;
 
 use App\Domain\Helper\ApiHelper;
 use App\Domain\Helper\ApiExceptionHandlerHelper;
-use App\Domain\Helper\TableHelper;
 use App\Domain\Service\ExportService;
 use App\Form\PaiementFormType;
 use App\Security\Exception\ApiException;
@@ -27,40 +26,24 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('IS_AUTHENTICATED_FULLY')]
 final class PaiementController extends GestionController
 {
-    /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */
-    private const TRIS = ['createdAt', 'montant'];
-
-    /* 'clé du formulaire' => 'filtre de l'API'. La recherche porte sur la référence : c'est elle qu'on relit sur un reçu. */
-    private const FILTRES = ['recherche' => 'reference', 'statut' => 'statut', 'site' => 'site'];
-
-
     public function __construct(
         private readonly ApiHelper $api,
-        private readonly TableHelper $table,
         private readonly ApiExceptionHandlerHelper $apiExceptionHandler,
         private readonly ExportService $export
     )
     {
     }
 
-    #[Route('', name: 'index', methods: ['GET'])]
-    #[IsGranted('PAIEMENT_VOIR')]
-    public function index(Request $request): Response
-    {
-        $donnees = $this->table->handleIndex('/api/paiements', $request->query->all(), self::FILTRES, self::TRIS);
+    /*
+        - IL N'Y A PLUS DE LISTE DES VERSEMENTS ICI, et plus d'adresse non plus : elle vit au bilan,
+          avec sa période, ses totaux et ses exports. Les deux écrans affichaient la même table sur
+          la même ressource, et deux écrans qui répondent à la même question se contredisent tôt
+          ou tard : on ajoute un filtre d'un côté, on l'oublie de l'autre, et l'utilisateur conclut
+          que le filtre ne marche pas.
 
-        /* Chaque ligne porte l'URL de sa pesée, composée ici : React n'en fabrique aucune, le routeur reste la seule source des chemins. */
-        $donnees['items'] = array_map(fn(array $paiement): array => $paiement + [
-            'urlPesee' => isset($paiement['operation']['id'])
-                ? $this->generateUrl('pesee.voir', ['id' => $paiement['operation']['id']])
-                : null,
-            'urlRecu' => $this->generateUrl('paiement.recu', ['id' => $paiement['id']]),
-        ], $donnees['items']);
-
-        return $this->render('paiement/index.html.twig', $donnees + [
-            'sites' => $this->options($this->api->collection('/api/sites', ['itemsPerPage' => 100]), 'libellesite'),
-        ]);
-    }
+        - Ce qui reste ici est ce qui n'est pas une liste : ENGAGER un versement, et le REÇU qu'on
+          remet au planteur.
+    */
 
     /*
         - Verser sur une pesée. L'écran affiche ce qui reste réellement dû : le montant déjà versé,
@@ -126,21 +109,12 @@ final class PaiementController extends GestionController
             try {
                 $this->api->post('/api/paiements', $form->getData() + ['operationId' => $operation]);
 
-                /*
-                    - Trois modes, trois vérités sur l'argent — et le chèque est le seul qui ne
-                      touche pas la caisse du poste. Le dire ici évite que l'opérateur cherche
-                      l'écart dans son tiroir.
-                */
-                $this->addFlash('success', match(true) {
-                    $mobile => 'Versement engagé. Il sera confirmé par la passerelle.',
-                    $cheque => 'Chèque enregistré. Il est tiré sur le compte en banque de l\'entreprise : la caisse du poste n\'a pas bougé.',
-                    default => 'Versement enregistré. Les espèces ont quitté la caisse du poste.',
-                });
+                $this->addFlash('success', $this->messageVersement($modeChoisi));
 
-                return $this->redirectToRoute('paiement.index');
+                return $this->redirectToRoute('bilan.versements');
             } catch(ApiException $e) {
                 // Remet les violations de l'API sous les champs concernés, et renvoie une Response ou null
-                if($reponse = $this->apiExceptionHandler->handle($e, $form, 'paiement.index')) {
+                if($reponse = $this->apiExceptionHandler->handle($e, $form, 'bilan.versements')) {
                     return $reponse;
                 }
             }

@@ -20,14 +20,6 @@ import { MouvementCaisse } from '../../models/gestion.model'
       écriture inverse, jamais en réécrivant l'histoire.
 */
 
-const LIBELLE_TYPE: Record<string, string> = {
-    RECHARGE: 'Recharge',
-    ATTRIBUTION: 'Attribution à un site',
-    DOTATION: 'Dotation reçue',
-    PAIEMENT: 'Versement à un planteur',
-    REMBOURSEMENT: 'Remboursement',
-}
-
 interface Props {
     items: MouvementCaisse[]
     meta: ServerMeta
@@ -35,9 +27,15 @@ interface Props {
     sortMeta: SortMeta
     /* La map 'id => libellé' que rend 'GestionController::options()' */
     sites: Record<string, string>
+    /*
+        - LES NATURES RENCONTRÉES SUR LA PÉRIODE, telles que le bilan les a comptées. Elles
+          viennent de l'API plutôt que d'une liste écrite ici : une nature qui s'ajoute côté
+          serveur se propose toute seule, et aucune ne se propose si elle ne rendrait rien.
+    */
+    natures: { type: string; libelle: string }[]
 }
 
-export default function TableMouvements({ items, meta, queryParams, sortMeta, sites }: Props) {
+export default function TableMouvements({ items, meta, queryParams, sortMeta, sites, natures }: Props) {
     const entete = entetesDepuis(sortMeta)
 
     const colonnes: ColumnDef<MouvementCaisse, unknown>[] = [
@@ -76,7 +74,11 @@ export default function TableMouvements({ items, meta, queryParams, sortMeta, si
                     {row.original.sens === 'CREDIT'
                         ? <ArrowDownLeft className="size-3.5 text-emerald-600 dark:text-emerald-500" />
                         : <ArrowUpRight className="size-3.5 text-destructive" />}
-                    <span>{LIBELLE_TYPE[row.original.type] ?? row.original.type}</span>
+                    {/* Le libellé vient de l'API, qui porte déjà la liste des natures de mouvement.
+                        Il était recopié ici : le jour où une nature s'ajoute côté serveur, la table
+                        affiche sa constante brute — RECHARGE, en capitales — sans que rien ne casse,
+                        donc sans que personne ne le remonte. */}
+                    <span>{row.original.typeLibelle ?? row.original.type}</span>
                 </div>
             ),
         },
@@ -151,6 +153,18 @@ export default function TableMouvements({ items, meta, queryParams, sortMeta, si
                 { label: 'Entrées', value: 'CREDIT' },
                 { label: 'Sorties', value: 'DEBIT' },
             ],
+        },
+        /*
+            - LA NATURE : « qu'est-ce qui a vidé cette caisse ». Le filtre existait côté API et
+              était relayé par le contrôleur, mais aucune liste déroulante ne le proposait — il
+              était donc inatteignable depuis l'écran, et seul un paramètre tapé à la main dans
+              l'URL y donnait accès.
+        */
+        {
+            type: 'select',
+            name: 'type',
+            label: 'Toutes les natures',
+            options: natures.map(nature => ({ value: nature.type, label: nature.libelle })),
         },
         { type: 'select', name: 'site', label: 'Tous les ponts bascules', options: Object.entries(sites).map(([valeur, libelle]) => ({ value: valeur, label: libelle })) },
     ]

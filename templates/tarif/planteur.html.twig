@@ -1,0 +1,40 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Tarifs — {{ fournisseur.nomComplet }}{% endblock %}
+
+{% block body %}
+    <a href="{{ path('tarif.index') }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
+        ← Tous les tarifs
+    </a>
+
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-6 mt-2">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight">{{ fournisseur.nomComplet }}</h1>
+            <p class="text-sm text-muted-foreground mt-1">
+                {#
+                    - SA CATÉGORIE EN TÊTE : c'est elle qui décide du repli, donc de ce qu'il
+                      touchera si l'on vide une case. Sans ce rappel, on croit le ramener au prix
+                      du produit alors qu'on le laisse au tarif de sa classe.
+                #}
+                {% if fournisseur.categorie %}
+                    Catégorie « {{ fournisseur.categorie.libelle }} » — c'est elle qui s'applique sous une case vide.
+                {% else %}
+                    Sans catégorie : sous une case vide, c'est le prix du produit qui s'applique.
+                {% endif %}
+            </p>
+        </div>
+
+        <twig:Button as="a" href="{{ path('fournisseur.show', { id: fournisseur.id }) }}" variant="outline" size="sm">
+            <twig:ux:icon name="lucide:file-text" class="size-4" />
+            Sa fiche
+        </twig:Button>
+    </div>
+
+    {{ include('partials/_grille_tarifs.html.twig', {
+        titre: 'Ses tarifs propres',
+        description: 'Ce qui lui est payé au kilo, <strong>à lui seul</strong>. Une case vide le laisse au tarif de sa catégorie, ou au prix du produit s\'il n\'en a pas.',
+        lignes: lignes|default([]),
+        modifiable: modifiable,
+        action: path('tarif.planteur_apercu', { id: fournisseur.id })
+    }) }}
+{% endblock %}

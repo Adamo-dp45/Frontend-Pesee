@@ -7,5 +7,10 @@ import '@tanstack/react-table'
 declare module '@tanstack/react-table' {
     interface ColumnMeta<TData extends unknown, TValue> {
         aDroite?: boolean
+        /*
+            - Des classes posées sur l'EN-TÊTE ET LA CELLULE à la fois. Une colonne figée doit
+              l'être des deux côtés, sans quoi l'en-tête défile et la colonne reste.
+        */
+        classe?: string
     }
 }

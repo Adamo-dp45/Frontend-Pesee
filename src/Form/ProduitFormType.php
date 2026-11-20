@@ -4,7 +4,6 @@ namespace App\Form;
 
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
-use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
@@ -15,8 +14,11 @@ use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\NotNull;
 
 /*
-    - Le produit pesé. Le pont bascule ne se choisit qu'à la création : le déplacer détacherait les
-      pesées déjà enregistrées de leur référentiel local, d'où l'option 'creation'.
+    - Le produit pesé. AUCUN CHAMP DE PÉRIMÈTRE : l'entreprise se déduit du compte qui crée, côté
+      API. Un utilisateur n'en a qu'une, la demander aurait proposé une liste d'un seul élément.
+
+    - L'option 'creation' ne sert donc plus qu'à une chose : taire la case « Actif ». Un produit
+      naît actif, et le désactiver est une décision qui vient ensuite.
 */
 class ProduitFormType extends AbstractType
 {
@@ -48,13 +50,6 @@ class ProduitFormType extends AbstractType
         ;
 
         if($options['creation']) {
-            $builder->add('site', ChoiceType::class, [
-                'label' => 'Pont bascule',
-                'choices' => array_flip($options['sites']), // 'options()' rend 'id => libellé', ChoiceType attend l'inverse
-                'placeholder' => '— Choisir un pont bascule —',
-                'constraints' => [new NotNull()],
-            ]);
-
             return; // Un produit naît actif : le désactiver est une décision qui vient ensuite
         }
 
@@ -71,7 +66,6 @@ class ProduitFormType extends AbstractType
             'csrf_protection' => true,
             'csrf_field_name' => '_token',
             'csrf_token_id' => 'produit',
-            'sites' => [],
             'creation' => false,
         ]);
     }

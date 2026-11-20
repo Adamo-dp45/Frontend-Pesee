@@ -1,0 +1,18 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ bareme.libelle }}{% endblock %}
+
+{% block body %}
+    <div class="mb-6">
+        <a href="{{ path('bareme.show', { id: bareme.id }) }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
+            ← Retour au tarif transport
+        </a>
+        <h1 class="mt-2 text-2xl font-semibold tracking-tight">{{ bareme.libelle }}</h1>
+        <p class="mt-1 text-sm text-muted-foreground">
+            {# Le changement suit : l'API revalorise le transport des pesées pas encore payées #}
+            Les pesées non encore payées de tous ceux qui suivent ce tarif seront recalculées.
+        </p>
+    </div>
+
+    {% include 'bareme/_form.html.twig' with { button: 'Enregistrer' } %}
+{% endblock %}
