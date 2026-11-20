@@ -16,7 +16,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
     - Les produits pesés, et surtout leur prix au kilo : c'est lui qui valorise chaque pesée.
 */
 #[Route('/produits', name: 'produit.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class ProduitController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */

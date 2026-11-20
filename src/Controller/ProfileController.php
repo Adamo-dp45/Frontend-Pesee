@@ -18,7 +18,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       soi-même, et on ne se réactive pas après avoir été suspendu.
 */
 #[Route('/profil', name: 'profile.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class ProfileController extends GestionController
 {
     public function __construct(

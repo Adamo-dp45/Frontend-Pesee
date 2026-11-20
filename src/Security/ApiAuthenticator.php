@@ -4,6 +4,7 @@ namespace App\Security;
 
 use App\Domain\Service\ApiClientService;
 use App\Entity\ApiUser;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -30,7 +31,9 @@ class ApiAuthenticator extends AbstractLoginFormAuthenticator
 
     public function __construct(
         private UrlGeneratorInterface $urlGenerator,
-        private readonly ApiClientService $apiClient
+        private readonly ApiClientService $apiClient,
+        #[Autowire('%app.cookie_secure%')]
+        private readonly bool $cookieSecure
     )
     {
     }
@@ -79,8 +82,10 @@ class ApiAuthenticator extends AbstractLoginFormAuthenticator
                         - L.. '2592000' pour '30j'
                     */
                     ->withHttpOnly(true)
-                    ->withSecure(true) /*
-                        - Ou.. '$this->params->get('app.env') == 'prod'' vu que '$event->getRequest()->isSecure()' peut poser problème derrière un reverse proxy en prod si les 'trusted proxies' ne sont pas configurés 'isSecure()' peut renvoyer 'false' donc cookie de refresh envoyé en clair sur http
+                    ->withSecure($this->cookieSecure) /*
+                        - L'environnement décide, pas la requête : 'isSecure()' peut répondre 'false'
+                          derrière un reverse proxy dont les 'trusted proxies' ne sont pas déclarés,
+                          et le jeton de rafraîchissement partirait alors en clair. Voir 'services.yaml'.
                     */
                     ->withSameSite('lax') /*
                         - 'lax' pour un bon équilibre de sécurisé

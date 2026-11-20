@@ -9,6 +9,21 @@
 parameters:
     api.endpoint: '%env(ENDPOINT)%'
 
+    #
+    #   - LES DEUX COOKIES QUI SURVIVENT À LA SESSION sont-ils marqués 'Secure' ? Le souvenir et
+    #     le jeton de rafraîchissement 'rt' doivent répondre d'une seule voix : ce sont eux qui
+    #     rattrapent une session morte, et l'un sans l'autre ne sert à rien.
+    #
+    #   - ON NE DEMANDE PAS À LA REQUÊTE. 'isSecure()' ment derrière un reverse proxy mal déclaré :
+    #     il répond 'non' alors que le visiteur est en HTTPS, et le cookie partirait en clair. Ici
+    #     c'est l'environnement qui décide, et il ne dépend d'aucun en-tête.
+    #
+    #   - EN DÉVELOPPEMENT C'EST 'false', sans quoi le navigateur jette purement et simplement les
+    #     cookies posés sur 'http://localhost' : le souvenir ne se rejoue jamais, et la session morte
+    #     ne se reconstruit jamais — un défaut qu'on ne voit qu'en local, pour une raison qu'on ne
+    #     voit nulle part dans le code.
+    app.cookie_secure: true
+
 services:
     # default configuration for services in *this* file
     _defaults:
@@ -26,3 +41,7 @@ services:
     App\Domain\Service\ApiClientService:
         arguments:
             $endpoint: '%api.endpoint%'
+
+when@dev:
+    parameters:
+        app.cookie_secure: false # 'http://localhost' n'accepte pas de cookie 'Secure'

@@ -1596,6 +1596,13 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   width: calc(var(--spacing) * 32);
 }
 
+.w-36:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  width: calc(0.25rem * 36);
+
+  width: calc(var(--spacing) * 36);
+}
+
 .w-40:not(#\#):not(#\#):not(#\#):not(#\#) {
 
   width: calc(0.25rem * 40);
@@ -1781,6 +1788,13 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   min-width: calc(0.25rem * 36);
 
   min-width: calc(var(--spacing) * 36);
+}
+
+.min-w-48:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  min-width: calc(0.25rem * 48);
+
+  min-width: calc(var(--spacing) * 48);
 }
 
 .min-w-64:not(#\#):not(#\#):not(#\#):not(#\#) {

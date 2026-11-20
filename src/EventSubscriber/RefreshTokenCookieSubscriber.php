@@ -3,6 +3,7 @@
 namespace App\EventSubscriber;
 
 use App\Domain\Service\ApiClientService;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
@@ -12,7 +13,9 @@ class RefreshTokenCookieSubscriber implements EventSubscriberInterface
     private const RT_COOKIE = 'rt';
 
     public function __construct(
-        private readonly ApiClientService $apiClient
+        private readonly ApiClientService $apiClient,
+        #[Autowire('%app.cookie_secure%')]
+        private readonly bool $cookieSecure
     )
     {
     }
@@ -40,7 +43,7 @@ class RefreshTokenCookieSubscriber implements EventSubscriberInterface
                 ->withValue($refreshToken)
                 ->withExpires(time() + 2592000)
                 ->withHttpOnly(true)
-                ->withSecure(true)
+                ->withSecure($this->cookieSecure) // Le même interrupteur qu'au login : voir 'config/services.yaml'
                 ->withSameSite('lax')
                 ->withPath('/')
         );

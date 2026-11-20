@@ -50,9 +50,14 @@ abstract class GestionController extends AbstractController
     public const RESEAUX = ['ORANGE', 'MTN', 'MOOV', 'WAVE'];
 
     /** Les modes de règlement d'un versement, dans le même esprit. */
+    /*
+        - LE MOBILE MONEY EST FERMÉ tant qu'un vrai agrégateur n'est pas en place. La ligne est
+          commentée et non supprimée : c'est elle qu'on rouvrira. L'API refuse de toute façon un
+          mode qu'elle ne liste plus — l'écran n'est pas la garde, il la double.
+    */
     public const MODES_REGLEMENT = [
         'ESPECES' => 'Espèces — remises en main propre',
-        'MOBILE_MONEY' => 'Mobile money — envoyées sur un téléphone',
+        // 'MOBILE_MONEY' => 'Mobile money — envoyées sur un téléphone',
         'CHEQUE' => 'Chèque — tiré sur le compte en banque de l\'entreprise',
     ];
 

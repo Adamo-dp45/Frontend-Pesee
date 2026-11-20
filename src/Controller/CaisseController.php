@@ -26,7 +26,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       réellement engager : des versements sont sortis de la caisse sans être encore confirmés.
 */
 #[Route('/caisse', name: 'caisse.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class CaisseController extends GestionController
 {
     public function __construct(

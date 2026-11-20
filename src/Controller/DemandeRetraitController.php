@@ -26,7 +26,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       guichet, et le seul endroit où elle se voit.
 */
 #[Route('/retraits', name: 'retrait.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class DemandeRetraitController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */

@@ -31,7 +31,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       lire avant d'écrire.
 */
 #[Route('/tarifs', name: 'tarif.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class TarifController extends GestionController
 {
     public function __construct(

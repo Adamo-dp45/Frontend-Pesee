@@ -8,43 +8,12 @@
 {% set criteres = queryParams|merge(periode.versParametres) %}
 
 {% block body %}
-    {{ include('bilan/_onglets.html.twig') }}
-
-    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
-        <div>
-            <h1 class="text-2xl font-semibold tracking-tight">Versements</h1>
-            <p class="text-sm text-muted-foreground mt-1">Ce qui est sorti vers les planteurs — {{ periode.libelle }}</p>
-        </div>
-
-        <div class="flex flex-wrap items-end gap-2">
-            {# Les critères courants repartent en champs cachés : changer la période ne doit pas effacer le filtre qu'on venait de poser. #}
-            <form method="get" class="flex flex-wrap items-end gap-2">
-                {% for cle, valeur in queryParams %}
-                    {% if cle not in ['du', 'au', 'page'] and valeur is not iterable %}
-                        <input type="hidden" name="{{ cle }}" value="{{ valeur }}">
-                    {% endif %}
-                {% endfor %}
-                <div>
-                    <twig:Label for="du" class="text-xs">Du</twig:Label>
-                    <twig:Input type="date" id="du" name="du" value="{{ periode.du }}" class="h-9" />
-                </div>
-                <div>
-                    <twig:Label for="au" class="text-xs">Au</twig:Label>
-                    <twig:Input type="date" id="au" name="au" value="{{ periode.au }}" class="h-9" />
-                </div>
-                <twig:Button type="submit" variant="outline" size="sm">Appliquer</twig:Button>
-            </form>
-
-            <twig:Button as="a" href="{{ path('bilan.versements_excel', criteres) }}" variant="outline" size="sm">
-                <twig:ux:icon name="lucide:file-spreadsheet" class="size-4" />
-                Exporter en Excel
-            </twig:Button>
-            <twig:Button as="a" href="{{ path('bilan.versements_pdf', criteres) }}" target="_blank" size="sm">
-                <twig:ux:icon name="lucide:printer" class="size-4" />
-                Imprimer
-            </twig:Button>
-        </div>
-    </div>
+    {{ include('bilan/_entete.html.twig', {
+        titre: 'Versements',
+        description: 'Ce qui est sorti vers les planteurs — ' ~ periode.libelle,
+        excel: 'bilan.versements_excel',
+        pdf: 'bilan.versements_pdf',
+    }) }}
 
     {#
         - QUATRE CHIFFRES QUI NE S'ADDITIONNENT PAS. Le versé a changé de main ; l'en-vol a quitté

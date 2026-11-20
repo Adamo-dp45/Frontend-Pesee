@@ -28,7 +28,7 @@ security:
                 lifetime: 2592000 # Pour 30j ou '604800' par défaut 7j
                 path: /
                 httponly: true
-                secure: true # Ou 'auto' pour activer le cookie uniquement sur 'HTTPS'
+                secure: '%app.cookie_secure%' # Le même interrupteur que le cookie 'rt' : voir 'config/services.yaml'
                 samesite: lax
                 # by default, the feature is enabled by checking a checkbox in the
                 # login form, uncomment the following line to always enable it.
@@ -46,8 +46,22 @@ security:
         - { path: ^/connexion$, roles: PUBLIC_ACCESS }
         - { path: ^/mot-de-passe-oublie$, roles: PUBLIC_ACCESS }
         - { path: ^/reinitialiser-mot-de-passe$, roles: PUBLIC_ACCESS }
-        # Filet : tout le reste exige une session, y compris les écrans ajoutés plus tard
-        - { path: ^/, roles: IS_AUTHENTICATED_FULLY }
+        #
+        #   - LE FILET DEMANDE 'REMEMBERED' ET NON 'FULLY', et c'est toute la différence entre une
+        #     session qui se reconstruit et une session qui renvoie au login.
+        #
+        #   - CE QUI SE PASSAIT AVANT : la session PHP meurt (ramassage au bout de ~24 min d'inactivité,
+        #     redémarrage du serveur, navigateur fermé), le cookie 'rt' est toujours là, et le souvenir
+        #     rejoue l'identité — 'ApiUserProvider::loadUserByIdentifier()' rappelle l'API et refait la
+        #     session en entier. Le jeton obtenu est alors un 'RememberMeToken', que 'FULLY' refuse par
+        #     définition. L'utilisateur était donc renvoyé au login à l'instant précis où le rattrapage
+        #     venait de réussir : le mécanisme marchait, la règle le jetait.
+        #
+        #   - CE QUE 'REMEMBERED' NE BAISSE PAS : il faut toujours être authentifié, et le cookie de
+        #     souvenir est signé. On accepte simplement une identité retrouvée en plus d'une identité
+        #     fraîchement saisie. Changer son mot de passe exige de toute façon l'ancien, vérifié par
+        #     l'API : aucun écran ne gagnait quoi que ce soit à exiger 'FULLY'.
+        - { path: ^/, roles: IS_AUTHENTICATED_REMEMBERED }
 
 when@test:
     security:

@@ -17,7 +17,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
     - Ce que le web apporte et que le poste ne connaît pas : le numéro mobile money et son réseau. Sans eux, la pesée est enregistrée mais le planteur ne peut pas être payé.
 */
 #[Route('/fournisseurs', name: 'fournisseur.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class FournisseurController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */

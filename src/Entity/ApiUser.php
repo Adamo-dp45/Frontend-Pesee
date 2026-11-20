@@ -102,6 +102,18 @@ class ApiUser implements UserInterface, PasswordAuthenticatedUserInterface
     }
 
     /*
+        - LES RÔLES QU'ON PEUT RENCONTRER DANS UNE LISTE DE COMPTES, pour en filtrer une — et non
+          ceux qu'on peut ATTRIBUER. Un agent n'encadre que des opérateurs mais il voit les agents
+          et les administrateurs : lui proposer la seule liste de ce qu'il attribue ferait un
+          filtre qui tait des valeurs présentes à l'écran.
+    */
+    /** @return array<string, string> */
+    public function getRolesFiltrables(): array
+    {
+        return $this->data['rolesFiltrables'] ?? [];
+    }
+
+    /*
         - Qui est ce compte, et rien de plus. Ce qu'il a le DROIT de faire se demande à
           'AccesVoter' — 'is_granted('PRODUIT_MODIFIER')' — qui lit la liste ci-dessus.
 

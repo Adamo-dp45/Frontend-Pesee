@@ -54,9 +54,10 @@ const entier = (saisie: string): number => {
 const montantPropose = (reste: number): string => (reste > 0 ? String(reste) : '')
 
 /* Les trois modes, et ce que chacun exige en plus du montant. */
+/* Le mobile money est fermé tant qu'un vrai agrégateur n'est pas en place : ligne commentée, pas supprimée. */
 const MODES = [
     { valeur: 'ESPECES', libelle: 'Espèces' },
-    { valeur: 'MOBILE_MONEY', libelle: 'Mobile money' },
+    // { valeur: 'MOBILE_MONEY', libelle: 'Mobile money' },
     { valeur: 'CHEQUE', libelle: 'Chèque' },
 ] as const
 
@@ -66,9 +67,12 @@ export default function ModaleVersement({ ligne, part, jeton, onFermer }: Props)
     const resteProduit = ligne?.resteaengagerproduit ?? 0
     const resteTransport = ligne?.resteaengagertransport ?? 0
 
-    /* Le planteur sans numéro exploitable ne peut pas être payé par mobile money : l'API refuse, autant ne pas le proposer. */
+    /*
+        - LE NUMÉRO DU PLANTEUR NE SERT PLUS À RIEN TANT QUE LE MOBILE MONEY EST FERMÉ. On le
+          garde pour le jour où il rouvre : c'est lui qui décidait si le mode était proposable,
+          et le champ du destinataire s'en préremplit.
+    */
     const numero = ligne?.fournisseur?.contact1 ?? ''
-    const mobilePossible = numero !== ''
 
     /*
         - LES DEUX MONTANTS SONT DES CHAÎNES, pas des nombres, et c'est pour une raison précise :
@@ -96,11 +100,11 @@ export default function ModaleVersement({ ligne, part, jeton, onFermer }: Props)
 
         setMontantProduit(part === 'transport' ? '' : montantPropose(resteProduit))
         setMontantTransport(part === 'produit' ? '' : montantPropose(resteTransport))
-        setMode(mobilePossible ? 'MOBILE_MONEY' : 'ESPECES')
+        setMode('ESPECES') // Le seul mode ouvert par défaut ; c'était le mobile money quand le planteur avait un numéro
         setDestinataire(numero)
         setReseau(ligne.fournisseur?.reseau ?? '')
         setCheque('')
-    }, [ligne, part, resteProduit, resteTransport, mobilePossible, numero])
+    }, [ligne, part, resteProduit, resteTransport, numero])
 
     if (!ligne) {
         return null
@@ -179,8 +183,7 @@ export default function ModaleVersement({ ligne, part, jeton, onFermer }: Props)
                         <input type="hidden" name="modeReglement" value={mode} />
                         <div className="flex gap-2">
                             {MODES.map(({ valeur, libelle }) => {
-                                const ferme = valeur === 'MOBILE_MONEY' && !mobilePossible
-
+                                /* Quand le mobile money rouvrira : const ferme = valeur === 'MOBILE_MONEY' && numero === '' */
                                 return (
                                     <Button
                                         key={valeur}
@@ -188,7 +191,6 @@ export default function ModaleVersement({ ligne, part, jeton, onFermer }: Props)
                                         size="sm"
                                         variant={mode === valeur ? 'default' : 'outline'}
                                         className="flex-1"
-                                        disabled={ferme}
                                         onClick={() => setMode(valeur)}
                                     >
                                         {libelle}
@@ -196,11 +198,7 @@ export default function ModaleVersement({ ligne, part, jeton, onFermer }: Props)
                                 )
                             })}
                         </div>
-                        {!mobilePossible && (
-                            <span className="text-xs text-muted-foreground">
-                                Mobile money fermé : ce planteur n'a pas de numéro de téléphone.
-                            </span>
-                        )}
+                        {/* Quand le mobile money rouvrira : rappeler ici qu'un planteur sans numéro ne peut pas l'utiliser */}
                     </div>
 
                     {mode === 'MOBILE_MONEY' && (

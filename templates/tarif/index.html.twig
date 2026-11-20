@@ -60,10 +60,17 @@
                                       le prix sans lui promettre de le changer.
                                 #}
                                 <twig:Table:Cell class="text-right">
+                                    {#
+                                        - UN BOUTON, et non un lien souligné : c'est un geste, et
+                                          un mot souligné au bout d'une ligne de chiffres ne se lit
+                                          pas comme tel. Plein quand on peut écrire, en contour
+                                          quand on ne peut que regarder — la couleur dit ce qu'on a
+                                          le droit de faire avant qu'on ait cliqué.
+                                    #}
                                     {% if produitModifiable %}
-                                        <a href="{{ path('produit.edit', { id: produit.id }) }}" class="text-sm underline-offset-4 hover:underline">Changer</a>
+                                        <twig:Button as="a" href="{{ path('produit.edit', { id: produit.id }) }}" size="sm">Changer</twig:Button>
                                     {% else %}
-                                        <a href="{{ path('produit.show', { id: produit.id }) }}" class="text-sm underline-offset-4 hover:underline">Ouvrir</a>
+                                        <twig:Button as="a" href="{{ path('produit.show', { id: produit.id }) }}" variant="outline" size="sm">Ouvrir</twig:Button>
                                     {% endif %}
                                 </twig:Table:Cell>
                             </twig:Table:Row>
@@ -154,9 +161,14 @@
                                     {{ categorie.baremeTransport.libelle|default('—') }}
                                 </twig:Table:Cell>
                                 <twig:Table:Cell class="text-right">
-                                    <a href="{{ path('tarif.categorie', { id: categorie.id }) }}" class="text-sm underline-offset-4 hover:underline">
+                                    <twig:Button
+                                        as="a"
+                                        href="{{ path('tarif.categorie', { id: categorie.id }) }}"
+                                        variant="{{ categorieModifiable ? 'default' : 'outline' }}"
+                                        size="sm"
+                                    >
                                         {{ categorieModifiable ? 'Saisir sa grille' : 'Voir sa grille' }}
-                                    </a>
+                                    </twig:Button>
                                 </twig:Table:Cell>
                             </twig:Table:Row>
                         {% else %}
@@ -228,9 +240,14 @@
                                     </twig:Table:Cell>
                                     <twig:Table:Cell class="text-right">
                                         {% if premier %}
-                                            <a href="{{ path('tarif.planteur', { id: planteur.id }) }}" class="text-sm underline-offset-4 hover:underline">
+                                            <twig:Button
+                                                as="a"
+                                                href="{{ path('tarif.planteur', { id: planteur.id }) }}"
+                                                variant="{{ planteurModifiable ? 'default' : 'outline' }}"
+                                                size="sm"
+                                            >
                                                 {{ planteurModifiable ? 'Saisir ses tarifs' : 'Voir ses tarifs' }}
-                                            </a>
+                                            </twig:Button>
                                         {% endif %}
                                     </twig:Table:Cell>
                                 </twig:Table:Row>

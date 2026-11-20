@@ -20,8 +20,14 @@
 
 {% block body %}
 <div class="mb-6">
-    <a href="{{ path('bilan.index') }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
-        ← Retour au bilan
+    {#
+        - ON REVIENT D'OÙ L'ON VIENT : la file du guichet, et non le bilan des pesées. C'est
+          d'elle qu'on arrive — par le bouton « Verser » ou par « Page complète » de la modale —
+          et c'est là qu'il reste des planteurs à payer. Le bilan est un écran d'analyse : y
+          renvoyer un opérateur au milieu de sa file lui faisait refaire le chemin à la main.
+    #}
+    <a href="{{ path('pesee.a_payer') }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
+        ← Retour à la file à payer
     </a>
     <h1 class="text-2xl font-semibold tracking-tight mt-2">Verser à un planteur</h1>
     <p class="text-sm text-muted-foreground mt-1">
@@ -36,6 +42,7 @@
         ouvertes, et c'est précisément le planteur sans téléphone qu'on règle en liquide. Le
         bandeau le dit donc en avertissement, pas en refus.
 #}
+{#
 {% if pesee.fournisseur.motifNonPayable|default(null) %}
     <twig:Alert variant="warning" class="mb-4">
         <twig:ux:icon name="lucide:triangle-alert" class="size-4" />
@@ -48,6 +55,7 @@
         </twig:Alert:Description>
     </twig:Alert>
 {% endif %}
+#}
 
 <twig:Card class="mb-4">
     {#

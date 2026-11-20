@@ -20,7 +20,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
     - En lecture seule : un lot est un fait, il ne se corrige pas. Ce qu'on corrige, c'est la cause.
 */
 #[Route('/synchronisations', name: 'synchronisation.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class SynchronisationController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */

@@ -36,11 +36,26 @@ interface Props {
     sortMeta: SortMeta
     /* Vrai pour le super administrateur seul : lui seul voit les comptes de plusieurs entreprises */
     multiEntreprise: boolean
+    /* La map 'valeur => libellé' des rôles, telle que '/api/me' la publie */
+    roles: Record<string, string>
     jeton: string
 }
 
-const FILTRES: ServerTableFilter[] = [
-    { type: 'text', name: 'recherche', label: 'Rechercher', placeholder: 'Nom…' },
+/*
+    - LA RECHERCHE PORTE SUR QUATRE COLONNES : nom, prénom, adresse et numéro. On cherche un compte
+      avec ce qu'on a sous la main, et c'est rarement le nom — une adresse lue dans un message, un
+      numéro rappelé au téléphone. Elle ne visait que le nom, et rendait une liste vide sans jamais
+      dire qu'elle n'avait pas regardé ailleurs.
+    - Les rôles viennent de l'API : les énumérer ici en ferait une deuxième liste à tenir d'accord.
+*/
+const filtres = (roles: Record<string, string>): ServerTableFilter[] => [
+    { type: 'text', name: 'recherche', label: 'Rechercher', placeholder: 'Nom, email ou téléphone…' },
+    {
+        type: 'select',
+        name: 'role',
+        label: 'Tous les rôles',
+        options: Object.entries(roles).map(([valeur, libelle]) => ({ value: valeur, label: libelle })),
+    },
     {
         type: 'select',
         name: 'statut',
@@ -52,7 +67,7 @@ const FILTRES: ServerTableFilter[] = [
     },
 ]
 
-export default function TableUtilisateurs({ items, meta, queryParams, sortMeta, multiEntreprise, jeton }: Props) {
+export default function TableUtilisateurs({ items, meta, queryParams, sortMeta, multiEntreprise, roles, jeton }: Props) {
     const entete = entetesDepuis(sortMeta)
 
     const colonnes: ColumnDef<Ligne, unknown>[] = [
@@ -144,7 +159,7 @@ export default function TableUtilisateurs({ items, meta, queryParams, sortMeta, 
             data={items}
             meta={meta}
             queryParams={queryParams}
-            filters={FILTRES}
+            filters={filtres(roles)}
             messageVide="Aucun compte"
         />
     )

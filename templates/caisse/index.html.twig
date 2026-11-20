@@ -148,9 +148,15 @@
                                     {{ ((ligne.soldeNumerique|default(0)) - ligne.immobilise)|number_format(0, ',', ' ') }} F
                                 </twig:Table:Cell>
                                 <twig:Table:Cell class="text-right">
-                                    <a href="{{ path('site.show', { id: ligne.siteId }) }}" class="text-sm underline-offset-4 hover:underline">
+                                    {# Doter sort de l'argent : le geste mérite un bouton, pas un mot souligné au bout d'une ligne de soldes #}
+                                    <twig:Button
+                                        as="a"
+                                        href="{{ path('site.show', { id: ligne.siteId }) }}"
+                                        variant="{{ dotable ? 'default' : 'outline' }}"
+                                        size="sm"
+                                    >
                                         {{ dotable ? 'Doter' : 'Ouvrir' }}
-                                    </a>
+                                    </twig:Button>
                                 </twig:Table:Cell>
                             </twig:Table:Row>
                         {% else %}

@@ -23,7 +23,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       opérateur qui déclenche le versement, le planteur devant lui.
 */
 #[Route('/paiements', name: 'paiement.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class PaiementController extends GestionController
 {
     public function __construct(

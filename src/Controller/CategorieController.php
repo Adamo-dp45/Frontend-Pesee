@@ -27,7 +27,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       planteurs n'a aucun chemin de retour, et rien à l'écran ne l'aurait annoncé.
 */
 #[Route('/categories', name: 'categorie.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class CategorieController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */

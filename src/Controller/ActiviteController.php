@@ -19,7 +19,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
     - Écran de supervision : l'opérateur n'y a pas droit. Il agit, il ne surveille pas.
 */
 #[Route('/activites', name: 'activite.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class ActiviteController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */

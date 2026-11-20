@@ -159,6 +159,11 @@ export default function TablePaiements({ items, meta, queryParams, sortMeta, sit
             type: 'select',
             name: 'mode',
             label: 'Tous les modes',
+            /*
+                - LE MOBILE MONEY RESTE FILTRABLE bien qu'il soit fermé à la saisie : les versements
+                  déjà partis le portent, et un bilan qui ne saurait plus les retrouver effacerait
+                  une partie de l'histoire. C'est l'écran de SAISIE qui ne le propose plus.
+            */
             options: [
                 { label: 'Espèces', value: 'ESPECES' },
                 { label: 'Mobile money', value: 'MOBILE_MONEY' },

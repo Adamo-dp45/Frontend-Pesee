@@ -12,60 +12,12 @@
 {% set criteres = queryParams|merge(periode.versParametres) %}
 
 {% block body %}
-    {{ include('bilan/_onglets.html.twig') }}
-
-    <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
-        <div>
-            <h1 class="text-2xl font-semibold tracking-tight">Bilan des pesées</h1>
-            <p class="text-sm text-muted-foreground mt-1">{{ periode.libelle }}</p>
-        </div>
-
-        <div class="flex flex-wrap items-end gap-2">
-            {#
-                - La période est un FILTRE comme les autres, et le seul qui ne vivait pas dans la
-                  table : elle se posait par défaut sur le mois en cours, sans rien pour en sortir.
-                  Une pesée d'un autre mois devenait alors introuvable — l'écran n'était pas vide,
-                  il était incomplet, ce qui ne se voit pas.
-
-                - Les critères courants repartent en champs cachés : changer la période ne doit pas
-                  effacer le pont bascule ou le planteur qu'on venait de choisir. 'page' en est
-                  exclue, un changement de période ramène au début.
-            #}
-            <form method="get" class="flex flex-wrap items-end gap-2">
-                {% for cle, valeur in queryParams %}
-                    {% if cle not in ['du', 'au', 'page'] and valeur is not iterable %}
-                        <input type="hidden" name="{{ cle }}" value="{{ valeur }}">
-                    {% endif %}
-                {% endfor %}
-                <div>
-                    <twig:Label for="du" class="text-xs">Du</twig:Label>
-                    <twig:Input type="date" id="du" name="du" value="{{ periode.du }}" class="h-9" />
-                </div>
-                <div>
-                    <twig:Label for="au" class="text-xs">Au</twig:Label>
-                    <twig:Input type="date" id="au" name="au" value="{{ periode.au }}" class="h-9" />
-                </div>
-                <twig:Button type="submit" variant="outline" size="sm">Appliquer</twig:Button>
-            </form>
-
-            {#
-                - Exports SERVEUR : ils repaginent l'API et sortent tout le résultat filtré, pas
-                  seulement la page affichée.
-                - UN SEUL BOUTON D'IMPRESSION, et son état est valorisé. Le poste en propose deux,
-                  « Imprimer » et « Imprimer avec gain », et le web les avait recopiés : deux
-                  boutons voisins dont l'un est un sous-ensemble de l'autre font hésiter sans que
-                  le choix change quoi que ce soit d'utile.
-            #}
-            <twig:Button as="a" href="{{ path('bilan.export_excel', criteres) }}" variant="outline" size="sm">
-                <twig:ux:icon name="lucide:file-spreadsheet" class="size-4" />
-                Exporter en Excel
-            </twig:Button>
-            <twig:Button as="a" href="{{ path('bilan.export_pdf', criteres) }}" target="_blank" size="sm">
-                <twig:ux:icon name="lucide:printer" class="size-4" />
-                Imprimer
-            </twig:Button>
-        </div>
-    </div>
+    {{ include('bilan/_entete.html.twig', {
+        titre: 'Bilan des pesées',
+        description: periode.libelle,
+        excel: 'bilan.export_excel',
+        pdf: 'bilan.export_pdf',
+    }) }}
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
         {{ include('tableau_de_bord/_kpi.html.twig', {

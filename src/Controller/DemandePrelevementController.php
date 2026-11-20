@@ -22,7 +22,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       traitement le dit, pour qu'on n'attende pas un mouvement qui ne viendra pas.
 */
 #[Route('/mises-en-compte', name: 'prelevement.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class DemandePrelevementController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */

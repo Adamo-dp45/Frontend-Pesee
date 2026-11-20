@@ -25,7 +25,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       déclaré ici d'abord, puisque c'est d'ici que sort son fichier de configuration.
 */
 #[Route('/sites', name: 'site.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class SiteController extends GestionController
 {
     /*

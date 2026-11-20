@@ -24,7 +24,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       copier-coller, se met en favori, et le bouton retour du navigateur fonctionne.
 */
 #[Route('/bilan', name: 'bilan.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class BilanController extends GestionController
 {
     /*

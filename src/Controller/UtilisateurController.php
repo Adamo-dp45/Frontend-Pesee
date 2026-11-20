@@ -21,14 +21,20 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       mutuellement et l'entreprise se verrouille hors de son propre outil.
 */
 #[Route('/utilisateurs', name: 'utilisateur.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class UtilisateurController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */
     private const TRIS = ['nom', 'email', 'createdAt'];
 
     /* 'clé du formulaire' => 'filtre de l'API'. */
-    private const FILTRES = ['recherche' => 'nom', 'statut' => 'statut'];
+    /*
+        - 'recherche' vise la clé LARGE de l'API, qui interroge le nom, le prénom, l'adresse et le
+          numéro d'un seul coup. Elle ne visait que le nom : on cherchait un compte avec l'adresse
+          qu'on avait sous les yeux, et la liste revenait vide sans dire qu'elle n'avait pas
+          regardé là.
+    */
+    private const FILTRES = ['recherche' => 'recherche', 'statut' => 'statut', 'role' => 'role'];
 
     public function __construct(
         private readonly ApiHelper $api,
@@ -61,6 +67,8 @@ final class UtilisateurController extends GestionController
 
         return $this->render('utilisateur/index.html.twig', $donnees + [
             'multiEntreprise' => $moi->estSuperAdmin(),
+            /* Les rôles qu'on peut VOIR dans la liste, et non ceux qu'on peut attribuer : l'API tranche, le web affiche. */
+            'roles' => $moi->getRolesFiltrables(),
         ]);
     }
 

@@ -34,7 +34,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       ne lui apprenait rien, là où « tarif transport » se range tout seul à côté de « tarifs ».
 */
 #[Route('/baremes', name: 'bareme.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class BaremeController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait. */

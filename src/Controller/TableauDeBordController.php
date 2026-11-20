@@ -16,7 +16,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       requêtes pour peupler un écran se paie cash.
 */
 #[Route('/', name: 'tableau_de_bord.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class TableauDeBordController extends AbstractController
 {
     public function __construct(private readonly ApiHelper $api)

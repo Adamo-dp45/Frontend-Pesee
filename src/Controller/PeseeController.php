@@ -22,7 +22,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
     - Pas de liste ici : c'est le bilan, avec ses filtres calqués sur l'écran du poste.
 */
 #[Route('/pesees', name: 'pesee.')]
-#[IsGranted('IS_AUTHENTICATED_FULLY')]
+#[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 final class PeseeController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */
@@ -146,6 +146,42 @@ final class PeseeController extends GestionController
             ]);
 
             $this->addFlash('success', $this->messageVersement($mode));
+        } catch(ApiException $e) {
+            $this->addFlash('danger', $e->getMessage());
+        }
+
+        return $retour;
+    }
+
+    /*
+        - LA PRIME, c'est-à-dire le prix au kilo écrit sur CETTE pesée. Elle passe avant les tarifs
+          du planteur, de sa catégorie et du produit, et l'API recalcule le montant dû dans la
+          foulée — ce qui peut faire reparaître la pesée dans la file du guichet.
+
+        - RIEN N'EST JUGÉ ICI, pas même la fermeture au premier versement : c'est l'API qui connaît
+          le déjà versé, le déjà engagé et la mise en compte. L'écran cache le formulaire quand
+          elle dit que le prix est fermé, et c'est tout ce qu'il fait — un écran double une garde,
+          il ne la remplace pas.
+    */
+    #[Route('/{id<\d+>}/prix', name: 'prix', methods: ['POST'])]
+    #[IsGranted('OPERATION_MODIFIER')]
+    public function prix(int $id, Request $request): Response
+    {
+        $retour = $this->redirectToRoute('pesee.voir', ['id' => $id]);
+
+        if(!$this->jetonValide($request)) {
+            $this->addFlash('danger', self::JETON_INVALIDE);
+
+            return $retour;
+        }
+
+        try {
+            $this->api->patch('/api/operations/' . $id . '/prix-unitaire', [
+                'prixunitaire' => (int) $request->request->get('prixunitaire', 0),
+                'motif' => $this->ouRien($request, 'motif'),
+            ]);
+
+            $this->addFlash('success', 'Le prix au kilo de cette pesée est enregistré.');
         } catch(ApiException $e) {
             $this->addFlash('danger', $e->getMessage());
         }
