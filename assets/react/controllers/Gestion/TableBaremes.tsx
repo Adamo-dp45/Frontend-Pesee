@@ -9,8 +9,8 @@ import { BaremeTransport } from '../../models/gestion.model'
 
 /*
     - Les barèmes de transport. Ce que la liste doit faire comprendre d'un coup d'œil : comment
-      chacun facture, et combien. Les tranches, elles, vivent sur la fiche — une suite d'intervalles
-      ne tient pas dans une cellule, et c'est leur cohérence qu'on vient vérifier, pas leur nombre.
+      chacun facture, combien, et pour quel kilométrage. Les bornes ne décident d'aucun montant :
+      elles nomment le tarif, et c'est ce qui distingue deux forfaits identiques dans la liste.
 */
 
 type Ligne = BaremeTransport & { url: string; urlEdit: string; urlDelete: string }
@@ -44,11 +44,7 @@ export default function TableBaremes({ items, meta, queryParams, sortMeta, modif
             id: 'combien',
             header: 'Combien',
             meta: { aDroite: true },
-            /*
-                - UNE COLONNE POUR TROIS MODES, parce qu'ils répondent à la même question. Un barème
-                  par tranches n'a pas de montant unique : la cellule renvoie à la fiche plutôt que
-                  d'inventer une moyenne, qui ne correspondrait à aucun trajet réel.
-            */
+            /* Une colonne pour les deux modes : ils répondent à la même question, et un seul des deux champs est rempli. */
             cell: ({ row }) => {
                 if (row.original.prixAuKilo) {
                     return <span>{montant(row.original.prixAuKilo)} / kg</span>
@@ -58,7 +54,31 @@ export default function TableBaremes({ items, meta, queryParams, sortMeta, modif
                     return <span>{montant(row.original.montant)}</span>
                 }
 
-                return <span className="text-xs text-muted-foreground">voir les tranches</span>
+                return <span className="text-muted-foreground">—</span>
+            },
+        },
+        {
+            id: 'bornes',
+            header: 'Kilométrage',
+            /*
+                - CE QUI DISTINGUE DEUX FORFAITS DE MÊME MONTANT. Sans cette colonne, « Trajet court »
+                  et « Trajet long » se ressemblent, et c'est précisément ce qu'on rattache à un
+                  planteur. Elles ne calculent rien : le montant ne dépend pas de la distance.
+            */
+            cell: ({ row }) => {
+                const { kmMin, kmMax } = row.original
+
+                if (kmMin === null && kmMax === null) {
+                    return <span className="text-muted-foreground">—</span>
+                }
+
+                const phrase = kmMin === null
+                    ? `moins de ${kmMax} km`
+                    : kmMax === null
+                        ? `au-delà de ${kmMin} km`
+                        : `de ${kmMin} à ${kmMax} km`
+
+                return <span className="text-xs text-muted-foreground">{phrase}</span>
             },
         },
         {
@@ -99,7 +119,6 @@ export default function TableBaremes({ items, meta, queryParams, sortMeta, modif
             options: [
                 { label: 'Au kilo', value: 'AU_KILO' },
                 { label: 'Forfait', value: 'FORFAIT' },
-                { label: 'Par tranches', value: 'TRANCHES' },
             ],
         },
     ]

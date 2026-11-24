@@ -18,13 +18,14 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
       même village — le camion a fait la même route. Et un prix sur une fiche ne se partage pas :
       vingt planteurs du même village donnaient vingt saisies à tenir d'accord à la main.
 
-    - TROIS MODES, ET UN SEUL S'APPLIQUE : au kilo, au forfait, ou par tranches de kilomètres. Le
-      formulaire montre les trois champs ; c'est l'API qui refuse ceux que le mode ne porte pas, et
-      son message nomme le mode. Masquer les champs à l'écran ferait croire que la règle est là.
+    - DEUX MODES, ET UN SEUL S'APPLIQUE : au kilo, ou au forfait. L'écran ne montre que le champ
+      du mode choisi ; c'est l'API qui refuse l'autre, et son message nomme le mode.
 
-    - LES TRANCHES S'ENREGISTRENT AVEC LE BARÈME, d'un seul envoi : leur cohérence — ni trou, ni
-      chevauchement, un départ à zéro, une seule tranche ouverte — ne se juge que sur la suite
-      entière.
+    - IL Y EN AVAIT UN TROISIÈME, « par tranches », qui tenait une suite d'intervalles et allait
+      chercher la DISTANCE sur la fiche du planteur — une distance que personne ne saisissait,
+      puisque le poste crée les planteurs avec un libellé et rien d'autre. Une tranche est
+      maintenant un barème à elle seule : « de 10 à 20 km : 1 000 F » est un forfait qui porte ses
+      bornes, on le rattache au planteur, et il n'y a plus rien à aller chercher ailleurs.
 */
 /*
     - L'ÉCRAN S'APPELLE « TARIFS TRANSPORT », LE CODE S'APPELLE « barème ». L'écart est assumé :
@@ -118,11 +119,8 @@ final class BaremeController extends GestionController
             'mode' => $bareme['mode'] ?? null,
             'prixAuKilo' => $bareme['prixAuKilo'] ?? null,
             'montant' => $bareme['montant'] ?? null,
-            'tranches' => array_map(static fn(array $t): array => [
-                'kmMin' => $t['kmMin'] ?? 0,
-                'kmMax' => $t['kmMax'] ?? null,
-                'montant' => $t['montant'] ?? 0,
-            ], $bareme['tranches'] ?? []),
+            'kmMin' => $bareme['kmMin'] ?? null,
+            'kmMax' => $bareme['kmMax'] ?? null,
         ]);
         $form->handleRequest($request);
 
@@ -188,9 +186,17 @@ final class BaremeController extends GestionController
         return [
             'libelle' => $saisie['libelle'] ?? null,
             'mode' => $mode,
+            /* Le champ de l'AUTRE mode part à null : sans ça, changer de mode traînerait l'ancien montant, et l'API refuserait un barème qui porte les deux. */
             'prixAuKilo' => $mode === 'AU_KILO' ? ($saisie['prixAuKilo'] ?? null) : null,
             'montant' => $mode === 'FORFAIT' ? ($saisie['montant'] ?? null) : null,
-            'tranches' => $mode === 'TRANCHES' ? array_values($saisie['tranches'] ?? []) : [],
+            /*
+                - LES BORNES SUIVENT LE FORFAIT, comme son montant. Elles n'ont de sens que là :
+                  deux forfaits de même valeur ne se distinguent que par le kilométrage couvert,
+                  tandis qu'un prix au kilo se nomme déjà par son prix. Les vider en repassant au
+                  kilo évite qu'un barème traîne des bornes que l'écran ne montre plus.
+            */
+            'kmMin' => $mode === 'FORFAIT' ? ($saisie['kmMin'] ?? null) : null,
+            'kmMax' => $mode === 'FORFAIT' ? ($saisie['kmMax'] ?? null) : null,
         ];
     }
 }

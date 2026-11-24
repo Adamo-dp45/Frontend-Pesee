@@ -86,10 +86,8 @@ export default function TableFournisseurs({ items, meta, queryParams, sortMeta, 
                 - Payé EN PLUS de la récolte : l'afficher évite de chercher pourquoi ce planteur
                   touche plus que ce que vaut sa pesée.
 
-                - LE BARÈME, PAS UN MONTANT, parce qu'il n'y a plus de montant unique : un forfait,
-                  un prix au kilo et une tranche ne se comparent pas. Et la DISTANCE apparaît sous
-                  lui, parce qu'elle décide du montant dès que le barème est par tranches — une
-                  distance manquante est le seul cas où un barème ne paie rien.
+                - LE BARÈME, PAS UN MONTANT, parce qu'il n'y a plus de montant unique : un forfait et
+                  un prix au kilo ne se comparent pas. La fiche du tarif dit le reste.
 
                 - 'transportApplique' et NON 'baremeTransport' : le second ne porte que le barème
                   propre du planteur, et la colonne annonçait « Aucun » à ceux que leur catégorie
@@ -99,13 +97,6 @@ export default function TableFournisseurs({ items, meta, queryParams, sortMeta, 
                 ? (
                     <div>
                         <div>{row.original.transportApplique}</div>
-                        {row.original.distanceKm !== null && (
-                            <div className="text-xs text-muted-foreground">{row.original.distanceKm} km</div>
-                        )}
-                        {/* Un barème qui ne paie rien faute de distance : le seul cas où « il en a un » ne suffit pas */}
-                        {row.original.motifTransportIndisponible && (
-                            <div className="text-xs text-destructive">Sans distance : rien n'est payé</div>
-                        )}
                     </div>
                 )
                 : <span className="text-muted-foreground">Aucun</span>,

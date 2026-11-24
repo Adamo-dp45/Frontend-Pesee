@@ -1,7 +1,19 @@
 {#
-    - Le partiel partagé par 'new' et 'edit'. Les trois champs de mode sont TOUS affichés : on ne
-      cache pas la règle derrière un affichage conditionnel. L'API refuse ceux que le mode ne porte
-      pas, et son message nomme le mode — ce qui l'apprend au lieu de la masquer.
+    - Le partiel partagé par 'new' et 'edit'.
+
+    - LE MODE PILOTE L'AFFICHAGE : chaque bloc 'data-si-mode' ne paraît que pour le mode qu'il
+      nomme, et c'est 'modules/mode_reglement.js' qui s'en charge — le même module que l'écran de
+      versement. Les deux montants étaient montrés ensemble, au motif qu'on ne cache pas une règle
+      derrière un affichage conditionnel ; on remplissait le mauvais champ, et c'est l'API qui le
+      disait après coup.
+
+    - LE SERVEUR RESTE LA GARDE. Il refuse toujours le champ que le mode ne porte pas, et le
+      contrôleur vide l'autre avant d'envoyer. Sans JavaScript, les deux champs s'affichent et la
+      page reste utilisable : l'écran range, il ne décide pas.
+
+    - LES BORNES SUIVENT LE FORFAIT, et seulement lui. C'est là qu'elles servent : deux forfaits de
+      même montant ne se distinguent que par le kilométrage qu'ils couvrent — c'est ce qui remplaçait
+      les anciennes tranches. Un prix au kilo, lui, se nomme déjà par son prix.
 #}
 <twig:Card>
     <twig:Card:Content class="pt-6">
@@ -11,41 +23,23 @@
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {{ form_row(form.libelle) }}
                 {{ form_row(form.mode) }}
-                {{ form_row(form.prixAuKilo) }}
-                {{ form_row(form.montant) }}
             </div>
 
-            <div class="mt-6 border-t border-border pt-4">
-                <h2 class="mb-1 text-sm font-medium">Tranches de kilomètres</h2>
+            <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div data-si-mode="AU_KILO">{{ form_row(form.prixAuKilo) }}</div>
+                <div data-si-mode="FORFAIT">{{ form_row(form.montant) }}</div>
+            </div>
+
+            <div data-si-mode="FORFAIT" class="mt-6 border-t border-border pt-4">
+                <h2 class="mb-1 text-sm font-medium">Kilométrage couvert</h2>
                 <p class="mb-3 text-xs text-muted-foreground">
-                    Mode « par tranches » seulement. Les intervalles doivent se suivre <strong>sans trou
-                    ni recouvrement</strong>, partir de 0, et la <strong>dernière</strong> doit rester
-                    sans kilomètre de fin — sinon un trajet plus long ne trouverait aucun montant.
+                    Facultatif. Ces bornes <strong>ne calculent rien</strong> : elles disent à qui ce
+                    tarif s'adresse, et c'est ce qui distingue deux forfaits de même montant dans la
+                    liste. Laisser la borne haute vide pour un tarif sans limite.
                 </p>
-
-                <div class="grid gap-3" data-collection="{{ form_widget(form.tranches.vars.prototype)|e('html_attr') }}">
-                    <div data-collection-lignes class="grid gap-3">
-                        {% for tranche in form.tranches %}
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-md border border-border p-3">
-                                {{ form_row(tranche.kmMin) }}
-                                {{ form_row(tranche.kmMax) }}
-                                {{ form_row(tranche.montant) }}
-                            </div>
-                        {% endfor %}
-                        {#
-                            - Les lignes sont rendues une à une juste au-dessus ; sans ceci, le champ reste
-                              « non rendu » et 'form_end' le ressort une SECONDE fois, sous les boutons.
-                              Le doublon est muet : un second bloc de tranches, vide, que personne ne
-                              remplit, mais qui part quand même au serveur.
-                        #}
-                        {% do form.tranches.setRendered %}
-                    </div>
-
-                    <div>
-                        <button type="button" class="btn btn-secondary text-xs" data-collection-ajouter>
-                            Ajouter une tranche
-                        </button>
-                    </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {{ form_row(form.kmMin) }}
+                    {{ form_row(form.kmMax) }}
                 </div>
             </div>
 

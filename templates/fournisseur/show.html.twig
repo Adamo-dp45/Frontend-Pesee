@@ -26,24 +26,6 @@
             </twig:Alert>
         {% endif %}
 
-        {#
-            - UN BARÈME QUI NE PAIE RIEN. Sa propre fiche refuse déjà « par tranches sans distance »,
-              mais sa catégorie peut passer aux tranches après coup sans que personne ne rouvre cette
-              fiche-ci. Alors le transport tombe à zéro, se fige sur la pesée suivante, et ce zéro
-              ressemble en tout point à celui des planteurs qu'on ne paie pas.
-        #}
-        {#
-            - SANS '|default', exprès : 'skip_null_values' étant à faux, la clé est TOUJOURS dans la
-              charge utile. Un défaut n'y protégerait de rien et rendrait muette une faute de frappe
-              — l'encadré ne s'afficherait jamais, sans la moindre erreur.
-        #}
-        {% if fournisseur.motifTransportIndisponible %}
-            <twig:Alert variant="warning" class="mb-4">
-                <twig:ux:icon name="lucide:triangle-alert" class="size-4" />
-                <twig:Alert:Description>{{ fournisseur.motifTransportIndisponible }}</twig:Alert:Description>
-            </twig:Alert>
-        {% endif %}
-
         <twig:Card class="mb-4">
             <twig:Card:Header>
                 <twig:Card:Title>Fiche planteur</twig:Card:Title>
@@ -71,11 +53,6 @@
                 {{ include('partials/_donnee.html.twig', {
                     libelle: 'Tarif transport',
                     valeur: fournisseur.transportApplique
-                }) }}
-                {# Elle ne décide du montant que sur un tarif par tranches, mais elle se saisit toujours #}
-                {{ include('partials/_donnee.html.twig', {
-                    libelle: 'Distance',
-                    valeur: fournisseur.distanceKm is not null ? fournisseur.distanceKm ~ ' km' : null
                 }) }}
                 {{ include('partials/_donnee.html.twig', {
                     libelle: 'Créé le', valeur: fournisseur.createdAt ? fournisseur.createdAt|date('d/m/Y') : null

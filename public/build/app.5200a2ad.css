@@ -633,6 +633,13 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   right: calc(var(--spacing) * 4);
 }
 
+.-top-6:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  top: calc(0.25rem * -6);
+
+  top: calc(var(--spacing) * -6);
+}
+
 .top-0:not(#\#):not(#\#):not(#\#):not(#\#) {
 
   top: 0px;
@@ -726,6 +733,11 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
 .z-10:not(#\#):not(#\#):not(#\#):not(#\#) {
 
   z-index: 10;
+}
+
+.z-30:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  z-index: 30;
 }
 
 .z-50:not(#\#):not(#\#):not(#\#):not(#\#) {
@@ -899,6 +911,13 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   margin-top: 1px;
 
   margin-bottom: 1px;
+}
+
+.-mt-6:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  margin-top: calc(0.25rem * -6);
+
+  margin-top: calc(var(--spacing) * -6);
 }
 
 .mt-0\.5:not(#\#):not(#\#):not(#\#):not(#\#) {
@@ -1589,6 +1608,13 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   width: calc(var(--spacing) * 8);
 }
 
+.w-9:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  width: calc(0.25rem * 9);
+
+  width: calc(var(--spacing) * 9);
+}
+
 .w-32:not(#\#):not(#\#):not(#\#):not(#\#) {
 
   width: calc(0.25rem * 32);
@@ -1697,11 +1723,11 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   max-width: var(--container-4xl);
 }
 
-.max-w-36:not(#\#):not(#\#):not(#\#):not(#\#) {
+.max-w-72:not(#\#):not(#\#):not(#\#):not(#\#) {
 
-  max-width: calc(0.25rem * 36);
+  max-width: calc(0.25rem * 72);
 
-  max-width: calc(var(--spacing) * 36);
+  max-width: calc(var(--spacing) * 72);
 }
 
 .max-w-\[calc\(100\%-2rem\)\]:not(#\#):not(#\#):not(#\#):not(#\#) {
@@ -1788,6 +1814,13 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   min-width: calc(0.25rem * 36);
 
   min-width: calc(var(--spacing) * 36);
+}
+
+.min-w-44:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  min-width: calc(0.25rem * 44);
+
+  min-width: calc(var(--spacing) * 44);
 }
 
 .min-w-48:not(#\#):not(#\#):not(#\#):not(#\#) {
@@ -2397,6 +2430,11 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   overscroll-behavior: contain;
 }
 
+.rounded:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  border-radius: 0.25rem;
+}
+
 .rounded-2xl:not(#\#):not(#\#):not(#\#):not(#\#) {
 
   border-radius: var(--radius-2xl);
@@ -2643,6 +2681,28 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   border-color: var(--input);
 }
 
+.border-primary\/60:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  border-color: rgb(201, 100, 66);
+
+  border-color: var(--primary);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+
+  .border-primary\/60:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+    border-color: color-mix(in oklab, rgb(201, 100, 66) 60%, transparent);
+  }
+
+@supports (color: color-mix(in lch, red, blue)) {
+.border-primary\/60:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+      border-color: color-mix(in oklab, var(--primary) 60%, transparent);
+    }
+}
+}
+
 .border-ring:not(#\#):not(#\#):not(#\#):not(#\#) {
 
   border-color: rgb(201, 100, 66);
@@ -2880,6 +2940,28 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   background-color: var(--primary-foreground);
 }
 
+.bg-primary\/20:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  background-color: rgb(201, 100, 66);
+
+  background-color: var(--primary);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+
+  .bg-primary\/20:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+    background-color: color-mix(in oklab, rgb(201, 100, 66) 20%, transparent);
+  }
+
+@supports (color: color-mix(in lch, red, blue)) {
+.bg-primary\/20:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+      background-color: color-mix(in oklab, var(--primary) 20%, transparent);
+    }
+}
+}
+
 .bg-red-500:not(#\#):not(#\#):not(#\#):not(#\#) {
 
   background-color: var(--color-red-500);
@@ -2955,13 +3037,6 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   padding: calc(0.25rem * 2.5);
 
   padding: calc(var(--spacing) * 2.5);
-}
-
-.p-3:not(#\#):not(#\#):not(#\#):not(#\#) {
-
-  padding: calc(0.25rem * 3);
-
-  padding: calc(var(--spacing) * 3);
 }
 
 .p-4:not(#\#):not(#\#):not(#\#):not(#\#) {
@@ -3213,6 +3288,11 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   padding-top: calc(0.25rem * 6);
 
   padding-top: calc(var(--spacing) * 6);
+}
+
+.pr-0:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  padding-right: 0px;
 }
 
 .pr-1\.5\!:not(#\#) {
@@ -3487,11 +3567,6 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
 .wrap-break-word:not(#\#):not(#\#):not(#\#):not(#\#) {
 
   word-wrap: break-word;
-}
-
-.whitespace-normal:not(#\#):not(#\#):not(#\#):not(#\#) {
-
-  white-space: normal;
 }
 
 .whitespace-nowrap:not(#\#):not(#\#):not(#\#):not(#\#) {
@@ -5564,6 +5639,13 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
 
+.focus-visible\:ring-2:focus-visible:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+
+  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
+
 .focus-visible\:ring-3:focus-visible:not(#\#):not(#\#):not(#\#):not(#\#) {
 
   --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
@@ -5638,6 +5720,13 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   outline-color: rgb(201, 100, 66);
 
   outline-color: var(--ring);
+}
+
+.focus-visible\:outline-none:focus-visible:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+  --tw-outline-style: none;
+
+  outline-style: none;
 }
 
 .\*\:focus-visible\:relative:not(#\#):not(#\#):not(#\#):not(#\#) > :focus-visible {
@@ -8003,6 +8092,31 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   }
 }
 
+@media (max-width: 39.999rem) {
+
+  .max-sm\:w-full:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+    width: 100%;
+  }
+
+  .max-sm\:flex-col:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+    flex-direction: column;
+  }
+
+  .max-sm\:items-stretch:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+    align-items: stretch;
+  }
+
+  .max-sm\:gap-3:not(#\#):not(#\#):not(#\#):not(#\#) {
+
+    gap: calc(0.25rem * 3);
+
+    gap: calc(var(--spacing) * 3);
+  }
+}
+
 @media (min-width: 40rem) {
 
   .sm\:right-4:not(#\#):not(#\#):not(#\#):not(#\#) {
@@ -8015,11 +8129,6 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   .sm\:left-auto:not(#\#):not(#\#):not(#\#):not(#\#) {
 
     left: auto;
-  }
-
-  .sm\:col-span-3:not(#\#):not(#\#):not(#\#):not(#\#) {
-
-    grid-column: span 3 / span 3;
   }
 
   .sm\:col-span-4:not(#\#):not(#\#):not(#\#):not(#\#) {
@@ -8082,11 +8191,6 @@ button:not(#\#):not(#\#), input:where([type="button"], [type="reset"], [type="su
   .sm\:justify-end:not(#\#):not(#\#):not(#\#):not(#\#) {
 
     justify-content: flex-end;
-  }
-
-  .sm\:justify-self-end:not(#\#):not(#\#):not(#\#):not(#\#) {
-
-    justify-self: flex-end;
   }
 
   [data-size="default"]:where(.group\/alert-dialog-content):not(#\#):not(#\#):not(#\#):not(#\#) .sm\:group-data-\[size\=default\]\/alert-dialog-content\:row-span-2 {

@@ -265,6 +265,6 @@ final class DemandeRetraitController extends GestionController
     /** @return array<int, string> */
     private function planteurs(): array
     {
-        return $this->options($this->api->all('/api/fournisseurs'), 'nomComplet');
+        return $this->options($this->api->all('/api/fournisseurs'), 'nomAvecCode');
     }
 }

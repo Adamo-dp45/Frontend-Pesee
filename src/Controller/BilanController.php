@@ -140,7 +140,7 @@ final class BilanController extends GestionController
                   erreur ne le dise, et le filtrer deviendrait impossible depuis cet écran.
             */
             'produits' => $this->options($this->api->all('/api/produits'), 'libelle'),
-            'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomComplet'),
+            'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomAvecCode'),
             'payable' => $this->isGranted('PAIEMENT_PAYER'),
         ]);
     }
@@ -234,7 +234,7 @@ final class BilanController extends GestionController
                   en SILENCE. Le cent unième planteur manquerait à la liste sans qu'une erreur ne
                   le dise, et le filtrer deviendrait impossible depuis cet écran.
             */
-            'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomComplet'),
+            'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomAvecCode'),
         ]);
     }
 

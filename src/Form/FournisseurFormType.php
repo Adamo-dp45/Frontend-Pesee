@@ -71,17 +71,6 @@ class FournisseurFormType extends AbstractType
                 'required' => false,
             ])
             /*
-                - LA DISTANCE DE SON TRAJET. Elle ne sert qu'aux barèmes par tranches, et elle leur
-                  est indispensable : l'API refuse de rattacher un tel barème à un planteur qui n'en
-                  a pas, sinon son transport resterait à zéro sans que rien ne le dise.
-            */
-            ->add('distanceKm', IntegerType::class, [
-                'label' => 'Distance du trajet (km)',
-                'help' => 'Obligatoire si son tarif se calcule par tranches de kilomètres.',
-                'required' => false,
-                'constraints' => [new PositiveOrZero()],
-            ])
-            /*
                 - SA CLASSE, et donc son prix. Facultative : la quasi-totalité des planteurs reste au
                   prix du produit, et les forcer dans une catégorie « ordinaire » n'apporterait qu'une
                   ligne de plus à tenir.

@@ -48,6 +48,15 @@ interface Props<TData, TValue> {
     */
     carte?: (donnee: TData) => React.ReactNode
     /*
+        - UNE CLASSE SUR LA LIGNE, décidée par l'écran qui l'affiche. La file du guichet s'en sert
+          pour estomper les lignes qu'on ne peut pas cocher : un versement va à UN planteur, et
+          dès qu'on en choisit un, les autres sortent du geste en cours.
+
+        - Facultative, et rendue 'undefined' le reste du temps : les dix autres écrans qui
+          partagent cette table n'en veulent pas, et une ligne sans classe reste une ligne nue.
+    */
+    classeLigne?: (donnee: TData) => string | undefined
+    /*
         - DES CLASSES SUR LA TABLE ELLE-MÊME. Une table à quinze colonnes doit garder sa largeur
           naturelle ('min-w-max') pour que le conteneur DÉFILE : sans ça le navigateur la comprime
           dans la place disponible, rogne le texte des cellules, et une colonne figée à droite
@@ -65,6 +74,7 @@ export function ServerDataTable<TData, TValue>({
     messageVide = 'Aucun résultat',
     sousLigne,
     carte,
+    classeLigne,
     classeTable,
 }: Props<TData, TValue>) {
     const { navigate, buildUrl } = useServerTable(queryParams)
@@ -191,7 +201,7 @@ export function ServerDataTable<TData, TValue>({
 
                                     return (
                                         <React.Fragment key={ligne.id}>
-                                            <TableRow className={bande ? 'border-b-0' : undefined}>
+                                            <TableRow className={cn(bande && 'border-b-0', classeLigne?.(ligne.original))}>
                                                 {ligne.getVisibleCells().map(cellule => (
                                                     <TableCell
                                                         key={cellule.id}

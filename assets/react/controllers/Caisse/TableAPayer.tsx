@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { ColumnDef } from '@tanstack/react-table'
-import { ChevronDown, TriangleAlert } from 'lucide-react'
+import { ChevronDown, Info, TriangleAlert } from 'lucide-react'
 import { Button, buttonVariants } from '@/assets/components/ui/button'
 import {
     DropdownMenu,
@@ -9,12 +9,22 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/assets/components/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/assets/components/ui/tooltip'
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/assets/components/ui/select'
 import { cn } from '@/assets/lib/utils'
 import { ServerDataTable } from '../../components/server/server-data-table'
 import { entetesDepuis } from '../../components/server/server-data-table-column-header'
 import { dateSeule, Etat, numero, texte } from '../../components/cellules'
 import { ServerMeta, ServerTableFilter, SortMeta } from '../../hooks/useServerTable'
 import ModaleVersement, { LigneAVerser, PartARegler } from './ModaleVersement'
+import ModaleVersementLot, { LotAVerser, PartDuLot } from './ModaleVersementLot'
+import { Checkbox } from '@/assets/components/ui/checkbox'
 
 /*
     - La file d'attente du guichet : ce qu'il reste à payer, et rien d'autre. L'opérateur a le
@@ -26,8 +36,22 @@ import ModaleVersement, { LigneAVerser, PartARegler } from './ModaleVersement'
       vingt-cinq. Le tableau défile donc de côté — et la colonne d'action, elle, NE DÉFILE PAS.
       C'est le geste de l'écran : s'il disparaît dès qu'on regarde un montant, la file ne sert plus.
 
-    - LES AVERTISSEMENTS SONT SOUS LA LIGNE, en bande pleine largeur. Logés dans une cellule, ils
-      l'élargissaient et poussaient tout le tableau de côté.
+    - CHAQUE MESSAGE VA SUR LA PROPRIÉTÉ QU'IL CONCERNE, sous forme d'icône : le nom du planteur
+      pour « pas de numéro », le transport pour un barème qui s'explique, le payable pour ce qui
+      ferme le versement. Les phrases vivaient à trois endroits à la fois — une bande rouge pleine
+      largeur sous la ligne, une phrase sous le prix, une autre sous le transport — et chacune
+      poussait la ligne vers le bas ou élargissait sa colonne. Vingt-cinq lignes de hauteurs
+      différentes ne se comparent plus, ce qui est pourtant l'unique raison d'avoir un tableau.
+
+    - L'ICÔNE DIT LA GRAVITÉ AVANT D'ÊTRE LUE : triangle rouge quand le versement est refusé, 'i'
+      grise quand il n'y a qu'une explication. Le détail vient au survol, au clavier et au doigt —
+      le déclencheur est un vrai bouton, donc une tabulation parcourt la file sans souris.
+
+    - ET ELLE EST OÙ SE TROUVE LA RÉPONSE : une icône groupée en tête de ligne obligeait à ouvrir
+      l'infobulle pour savoir de quelle colonne on parlait.
+
+    - LA CARTE DU TÉLÉPHONE GARDE SES PHRASES. Une infobulle au doigt se ferme dès qu'on la lit, et
+      là-bas la place ne manque pas : c'est une carte par planteur, pas vingt-cinq lignes.
 */
 
 type Ligne = LigneAVerser & { url: string }
@@ -44,6 +68,8 @@ interface Props {
     /* Vrai pour l'administrateur, qui voit plusieurs postes : l'opérateur n'en tient qu'un */
     multiSite: boolean
     jeton: string
+    /* Où poste le versement groupé : la route du contrôleur, qui relaie à '/api/paiements/lot' */
+    urlVersementGroupe: string
 }
 
 const franc = (valeur: number | null | undefined) => `${(valeur ?? 0).toLocaleString('fr-FR')} F`
@@ -56,13 +82,65 @@ const franc = (valeur: number | null | undefined) => `${(valeur ?? 0).toLocaleSt
 */
 const franize = (valeur: number | null | undefined) => (valeur ? franc(valeur) : '—')
 
-export default function TableAPayer({ items, meta, queryParams, sortMeta, sites, planteurs, produits, multiSite, jeton }: Props) {
+export default function TableAPayer({ items, meta, queryParams, sortMeta, sites, planteurs, produits, multiSite, jeton, urlVersementGroupe }: Props) {
     const entete = entetesDepuis(sortMeta)
 
     /* La modale est rendue UNE fois pour la table : une par ligne monterait vingt-cinq formulaires. */
     const [versement, setVersement] = React.useState<{ ligne: Ligne; part: PartARegler } | null>(null)
 
+    /*
+        - LA SÉLECTION, pour régler plusieurs pesées d'un même planteur en un geste. Au guichet il
+          se présente avec trois tickets : les régler un par un, c'est trois fois l'écran et trois
+          fois le risque d'en oublier un.
+
+        - UN SEUL PLANTEUR À LA FOIS, et le verrou se voit : dès qu'une ligne est cochée, les cases
+          des autres planteurs se ferment. Un versement sort d'une caisse vers UNE personne, et
+          l'API refuse un lot mélangé — mieux vaut l'empêcher que l'expliquer après coup.
+
+        - ELLE SE VIDE À CHAQUE PAGE, parce qu'elle vit dans ce composant et que changer de page le
+          remonte. C'est le bon comportement : cocher sur deux pages puis verser donnerait un total
+          dont la moitié n'est plus à l'écran.
+    */
+    const [coches, setCoches] = React.useState<number[]>([])
+    const [partDuLot, setPartDuLot] = React.useState<PartDuLot>('tout')
+    const [lotAConfirmer, setLotAConfirmer] = React.useState<LotAVerser | null>(null)
+
+    const sel = items.filter(ligne => coches.includes(ligne.id))
+    const planteurVerrouille = sel[0]?.fournisseur?.id ?? null
+
+    const basculer = (ligne: Ligne) => setCoches(avant =>
+        avant.includes(ligne.id) ? avant.filter(id => id !== ligne.id) : [...avant, ligne.id]
+    )
+
+    /* Ce qui reste À ENGAGER, et non à payer : un versement en vol a déjà quitté la caisse, et l'API l'écarterait en silence. */
+    const totalProduit = sel.reduce((somme, ligne) => somme + (ligne.resteaengagerproduit ?? 0), 0)
+    const totalTransport = sel.reduce((somme, ligne) => somme + (ligne.resteaengagertransport ?? 0), 0)
+
     const colonnes: ColumnDef<Ligne, unknown>[] = [
+        {
+            id: 'choix',
+            header: '',
+            meta: { classe: 'w-9 pr-0' },
+            /*
+                - UNE CASE FERMÉE N'EST PAS UNE CASE ABSENTE : elle reste visible et grise, pour que
+                  la ligne garde sa place et que le verrou se comprenne. La faire disparaître
+                  laisserait croire à un défaut d'affichage.
+            */
+            cell: ({ row }) => {
+                const ligne = row.original
+                const autrePlanteur = planteurVerrouille !== null && ligne.fournisseur?.id !== planteurVerrouille
+                const rienAEngager = (ligne.resteaengagerproduit ?? 0) + (ligne.resteaengagertransport ?? 0) <= 0
+
+                return (
+                    <Checkbox
+                        checked={coches.includes(ligne.id)}
+                        disabled={!!ligne.motifNonPayable || autrePlanteur || rienAEngager}
+                        onCheckedChange={() => basculer(ligne)}
+                        aria-label={`Sélectionner la pesée ${ligne.numticket ?? ligne.codepesee ?? ligne.id}`}
+                    />
+                )
+            },
+        },
         {
             id: 'peseeAt2',
             header: () => entete('peseeAt2', 'Date'),
@@ -80,9 +158,13 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
         {
             id: 'fournisseur',
             header: 'Planteur',
+            /* Le motif du PLANTEUR, et non celui de la pesée : « pas de numéro » ne se corrige pas au même endroit que « part déjà réglée ». */
             cell: ({ row }) => (
                 <div className="min-w-32">
-                    <div className="font-medium">{texte(row.original.fournisseur?.nomComplet)}</div>
+                    <div className="flex items-center gap-1 font-medium">
+                        {texte(row.original.fournisseur?.nomComplet)}
+                        <Infobulle texte={row.original.fournisseur?.motifNonPayable} grave />
+                    </div>
                     <div className="text-xs text-muted-foreground">{numero(row.original.fournisseur?.contact1)}</div>
                 </div>
             ),
@@ -107,14 +189,12 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
             id: 'prixunitaire',
             header: 'Prix',
             meta: { aDroite: true },
-            /* D'OÙ VIENT LE PRIX, sous le prix : trois étages le décident, et deux pesées à 450 F sont indiscernables sans ça. */
+            /* D'OÙ VIENT CE PRIX, à côté du prix : trois étages le décident, et deux pesées à 450 F sont indiscernables sans ça. */
             cell: ({ row }) => (
-                <div>
-                    <div>{franize(row.original.prixunitaire)}</div>
-                    {row.original.origineTarifLibelle && (
-                        <div className="max-w-36 text-xs font-normal whitespace-normal text-muted-foreground">{row.original.origineTarifLibelle}</div>
-                    )}
-                </div>
+                <span className="inline-flex items-center justify-end gap-1">
+                    {franize(row.original.prixunitaire)}
+                    <Infobulle texte={row.original.origineTarifLibelle} />
+                </span>
             ),
         },
         {
@@ -127,17 +207,12 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
             id: 'montanttransport',
             header: 'Transport',
             meta: { aDroite: true },
-            /* Un barème qui ne peut rien donner le DIT, au lieu de figer un zéro muet. */
+            /* « 15 F le kilo », « Forfait », les bornes du tarif : la phrase vient de l'API, déjà écrite. */
             cell: ({ row }) => (
-                <div>
-                    <div>{franize(row.original.montanttransport)}</div>
-                    {row.original.explicationTransport && (
-                        <div className="max-w-36 text-xs font-normal whitespace-normal text-muted-foreground">{row.original.explicationTransport}</div>
-                    )}
-                    {row.original.motifTransportIncalculable && (
-                        <div className="max-w-36 text-xs font-normal whitespace-normal text-destructive">{row.original.motifTransportIncalculable}</div>
-                    )}
-                </div>
+                <span className="inline-flex items-center justify-end gap-1">
+                    {franize(row.original.montanttransport)}
+                    <Infobulle texte={row.original.explicationTransport} />
+                </span>
             ),
         },
         {
@@ -151,7 +226,13 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
             id: 'montantpayable',
             header: 'Payable',
             meta: { aDroite: true },
-            cell: ({ row }) => <span className="font-medium">{franize(row.original.montantpayable)}</span>,
+            /* CE QUI FERME LE VERSEMENT va ici : c'est le chiffre qu'on vient chercher, et le refus porte sur lui. */
+            cell: ({ row }) => (
+                <span className="inline-flex items-center justify-end gap-1 font-medium">
+                    {franize(row.original.montantpayable)}
+                    <Infobulle texte={row.original.motifNonPayable} grave />
+                </span>
+            ),
         },
         {
             id: 'montantpaye',
@@ -230,8 +311,96 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
             : []),
     ]
 
+    const francs = (valeur: number) => `${valeur.toLocaleString('fr-FR')} F`
+
+    const totalDuLot = (partDuLot === 'TRANSPORT' ? 0 : totalProduit) + (partDuLot === 'RECOLTE' ? 0 : totalTransport)
+
     return (
         <>
+            {/*
+                - LA BARRE N'APPARAÎT QUE QUAND ON A COCHÉ, et elle dit les trois choses qu'on vérifie
+                  avant de sortir l'argent : à qui, combien de pesées, et combien par part. Un total
+                  seul ne répond pas à « et le carburant ? ».
+
+                - ELLE EST AU-DESSUS DU TABLEAU, pas en bas : la file se parcourt du haut vers le
+                  bas, et une barre flottante masquerait les dernières lignes — celles qu'on vient
+                  justement de cocher.
+
+                - COLLANTE ET TEINTÉE, et les deux vont ensemble. Une file de vingt-cinq lignes se
+                  parcourt en défilant : une barre restée en haut sort de l'écran, et l'opérateur
+                  coche sans plus voir ce qu'il a déjà pris. Le fond coloré la distingue du
+                  tableau — sur un fond de carte ordinaire, les deux se confondaient.
+
+                - DEUX BOÎTES, ET C'EST LE PRIX DU COLLANT : la teinte est une COULEUR TRANSPARENTE,
+                  donc les lignes du tableau se voyaient au travers pendant le défilement. La boîte
+                  extérieure pose un fond OPAQUE, l'intérieure la teinte. Une seule classe de fond
+                  ne peut pas faire les deux.
+
+                - TROIS CLASSES POUR UNE SEULE MESURE, celle du padding de '.content' (1.5rem, voir
+                  'elements/main.css'), et elles ne se comprennent qu'ensemble :
+
+                  · '-top-6' parce qu'un élément collant se cale sur le bord INTÉRIEUR du conteneur
+                    qui défile. À 'top-0' il s'arrête 24 px plus bas, et les lignes du tableau
+                    passaient en clair dans cette bande ;
+                  · 'pt-6' pour que le fond opaque COUVRE cette bande une fois collé ;
+                  · '-mt-6' pour annuler ce même 'pt-6' AU REPOS, afin que la barre teintée retombe
+                    pile où elle serait sans tout cet appareil.
+
+                  C'est la seule mesure du gabarit que ce composant connaît : si la marge de
+                  '.content' change, ces trois classes changent avec elle.
+
+                - LA BOÎTE EXTÉRIEURE N'A AUCUN HABILLAGE, et c'est ce qui la rend invisible. Avec un
+                  coin arrondi et une ombre, elle dessinait un rectangle blanc 24 px plus haut que
+                  la barre — on voyait une bande claire AU-DESSUS du fond teinté, à l'intérieur du
+                  même cadre. Elle ne porte donc qu'un fond opaque, de la même couleur que la page ;
+                  la bordure, l'arrondi et l'ombre vivent sur la boîte teintée, celle qu'on voit.
+            */}
+            {sel.length > 0 && (
+                <div className="sticky -top-6 z-30 -mt-6 mb-4 bg-background pt-6">
+                    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/60 bg-primary/20 px-4 py-3 shadow-md">
+                    <div className="min-w-44 flex-1">
+                        <div className="text-sm font-medium">
+                            {texte(sel[0]?.fournisseur?.nomComplet)} · {sel.length} pesée{sel.length > 1 ? 's' : ''}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                            récolte {francs(totalProduit)} · transport {francs(totalTransport)}
+                        </div>
+                    </div>
+
+                    <Select
+                        value={partDuLot}
+                        onValueChange={valeur => setPartDuLot((valeur ?? 'tout') as PartDuLot)}
+                        items={{ tout: 'Tout', RECOLTE: 'La récolte', TRANSPORT: 'Le transport' }}
+                    >
+                        <SelectTrigger className="h-9 w-40">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="tout">Tout</SelectItem>
+                            <SelectItem value="RECOLTE">La récolte</SelectItem>
+                            <SelectItem value="TRANSPORT">Le transport</SelectItem>
+                        </SelectContent>
+                    </Select>
+
+                    <Button variant="outline" size="sm" onClick={() => setCoches([])}>Tout décocher</Button>
+
+                    <Button
+                        size="sm"
+                        disabled={totalDuLot <= 0}
+                        onClick={() => setLotAConfirmer({
+                            planteur: texte(sel[0]?.fournisseur?.nomComplet),
+                            tickets: sel.map(ligne => ligne.numticket ?? ligne.codepesee ?? `#${ligne.id}`),
+                            operationIds: sel.map(ligne => ligne.id),
+                            produit: totalProduit,
+                            transport: totalTransport,
+                        })}
+                    >
+                        Verser {francs(totalDuLot)}
+                    </Button>
+                    </div>
+                </div>
+            )}
+
             <ServerDataTable
                 columns={colonnes}
                 data={items}
@@ -240,7 +409,18 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
                 filters={filtres}
                 messageVide="Rien à payer : toutes les pesées terminées sont soldées."
                 classeTable="min-w-max"
-                sousLigne={ligne => <Avertissement ligne={ligne} />}
+                /*
+                    - LES AUTRES PLANTEURS S'ESTOMPENT dès qu'on en choisit un. Leur case est déjà
+                      fermée, mais une case grise au bout d'une ligne qui, elle, reste franche se
+                      remarque mal : on s'acharne dessus avant de comprendre. La ligne entière dit
+                      alors qu'elle est sortie du geste en cours.
+
+                    - L'OPACITÉ ET NON LA DISPARITION : ces pesées restent à payer, et les masquer
+                      ferait croire que la file s'est vidée.
+                */
+                classeLigne={ligne => planteurVerrouille !== null && ligne.fournisseur?.id !== planteurVerrouille
+                    ? 'opacity-40 transition-opacity'
+                    : undefined}
                 carte={ligne => <Carte ligne={ligne} onVerser={part => setVersement({ ligne, part })} />}
             />
 
@@ -249,6 +429,14 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
                 part={versement?.part ?? 'tout'}
                 jeton={jeton}
                 onFermer={() => setVersement(null)}
+            />
+
+            <ModaleVersementLot
+                lot={lotAConfirmer}
+                part={partDuLot}
+                url={urlVersementGroupe}
+                jeton={jeton}
+                onFermer={() => setLotAConfirmer(null)}
             />
         </>
     )
@@ -313,26 +501,82 @@ function Carte({ ligne, onVerser }: { ligne: Ligne; onVerser: (part: PartARegler
 }
 
 /*
-    - CE QUI EMPÊCHE DE PAYER CETTE LIGNE, en toutes lettres et sur toute la largeur. Le motif vient
-      de l'API, qui refusera le versement pour la même raison : l'écran annonce ce que le serveur
-      répondrait, il ne le paraphrase pas.
-    - Celui du planteur est repris quand il diffère : « pas de numéro » n'est pas « part déjà
-      réglée », et les deux ne se corrigent pas au même endroit.
+    - CE QUE LA LIGNE A À DIRE, rangé par nature. Les quatre messages viennent de l'API et d'elle
+      seule : elle refusera le versement pour exactement la même raison, et l'écran annonce ce
+      qu'elle répondrait plutôt que de le paraphraser.
+
+    - DEUX NATURES, et les mélanger serait les perdre : ce qui FERME le versement, et ce qui
+      explique simplement un chiffre. L'icône de la ligne prend la plus grave des deux.
+
+    - Le motif du PLANTEUR est repris quand il diffère de celui de la pesée : « pas de numéro »
+      n'est pas « part déjà réglée », et les deux ne se corrigent pas au même endroit.
 */
-function Avertissement({ ligne }: { ligne: Ligne }) {
+type Messages = { bloquants: string[]; explications: string[] }
+
+function messagesDe(ligne: Ligne): Messages {
     const motif = ligne.motifNonPayable
     const duPlanteur = ligne.fournisseur?.motifNonPayable
 
-    const phrases = [motif, duPlanteur !== motif ? duPlanteur : null].filter(Boolean) as string[]
+    return {
+        bloquants: [motif, duPlanteur !== motif ? duPlanteur : null].filter(Boolean) as string[],
+        explications: [ligne.origineTarifLibelle, ligne.explicationTransport].filter(Boolean) as string[],
+    }
+}
 
-    if (phrases.length === 0) {
+/*
+    - UNE ICÔNE SUR LA PROPRIÉTÉ, et la phrase au survol. Rien à dire, rien à afficher : une icône
+      grise sur chaque ligne de chaque colonne ne distinguerait plus celles qui méritent un regard.
+
+    - LE DÉCLENCHEUR EST UN BOUTON, donc focalisable : l'infobulle s'ouvre aussi au clavier et au
+      doigt, et une tabulation parcourt la file sans souris.
+
+    - 'grave' sépare ce qui FERME le versement de ce qui l'explique simplement. Les mélanger ferait
+      du rouge la couleur de l'information, et plus personne ne le verrait.
+*/
+function Infobulle({ texte, grave = false }: { texte?: string | null; grave?: boolean }) {
+    if (!texte) {
+        return null
+    }
+
+    const Icone = grave ? TriangleAlert : Info
+
+    return (
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger
+                    aria-label={texte}
+                    className={cn(
+                        'inline-flex size-5 shrink-0 items-center justify-center rounded transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                        grave ? 'text-destructive' : 'text-muted-foreground',
+                    )}
+                >
+                    <Icone className="size-3.5" />
+                </TooltipTrigger>
+
+                <TooltipContent side="top" className="max-w-72 text-left">{texte}</TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    )
+}
+
+/*
+    - LA MÊME CHOSE SUR LA CARTE DU TÉLÉPHONE, mais en toutes lettres : une infobulle au doigt se
+      ferme dès qu'on la lit, et il n'y a là-bas ni colonne étroite ni vingt-cinq lignes à aligner.
+
+    - Les explications restent dehors : sur un téléphone on verse, on ne vérifie pas d'où sort un
+      prix — ça se fait sur la fiche.
+*/
+function Avertissement({ ligne }: { ligne: Ligne }) {
+    const { bloquants } = messagesDe(ligne)
+
+    if (bloquants.length === 0) {
         return null
     }
 
     return (
         <div className="flex items-start gap-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-            <span>{phrases.join(' ')}</span>
+            <span>{bloquants.join(' ')}</span>
         </div>
     )
 }

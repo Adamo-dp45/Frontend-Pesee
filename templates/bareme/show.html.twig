@@ -34,46 +34,28 @@
             {{ include('partials/_donnee.html.twig', {
                 libelle: 'Ce que ça donne', valeur: 'Le même montant quel que soit le tonnage'
             }) }}
-        {% else %}
+        {% endif %}
+
+        {#
+            - LES BORNES NE CALCULENT RIEN, et la fiche le dit : sans cette phrase, un lecteur
+              suppose que le montant dépend de la distance parcourue, comme c'était le cas quand
+              les tranches vivaient dans une table à part.
+        #}
+        {% if bareme.kmMin is not null or bareme.kmMax is not null %}
             {{ include('partials/_donnee.html.twig', {
-                libelle: 'Ce que ça donne', valeur: 'Le montant de la tranche qui contient la distance du planteur'
+                libelle: 'Kilométrage couvert',
+                valeur: bareme.kmMin is null
+                    ? 'moins de ' ~ bareme.kmMax ~ ' km'
+                    : (bareme.kmMax is null
+                        ? 'au-delà de ' ~ bareme.kmMin ~ ' km'
+                        : 'de ' ~ bareme.kmMin ~ ' à ' ~ bareme.kmMax ~ ' km')
             }) }}
             {{ include('partials/_donnee.html.twig', {
-                libelle: 'Distance obligatoire', valeur: 'Oui : un planteur sans distance ne peut pas suivre ce tarif'
+                libelle: 'Ce que ces bornes décident', valeur: 'Rien : elles nomment ce tarif et le classent dans la liste'
             }) }}
         {% endif %}
     </twig:Card:Content>
 </twig:Card>
-
-{% if bareme.mode == 'TRANCHES' %}
-    <twig:Card class="mb-4">
-        <twig:Card:Header>
-            <twig:Card:Title>Les tranches</twig:Card:Title>
-            <twig:Card:Description>
-                Le kilomètre de fin est <strong>exclu</strong> : un planteur à exactement 20 km relève
-                de la tranche qui <em>commence</em> à 20, jamais de celle qui s'y arrête.
-            </twig:Card:Description>
-        </twig:Card:Header>
-        <twig:Card:Content class="grid gap-2">
-            {% for tranche in bareme.tranches|default([]) %}
-                <div class="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
-                    <span>
-                        {% if tranche.kmMax is null %}
-                            {{ tranche.kmMin }} km et au-delà
-                        {% else %}
-                            de {{ tranche.kmMin }} à {{ tranche.kmMax }} km
-                        {% endif %}
-                    </span>
-                    <span class="font-medium">{{ tranche.montant|number_format(0, ',', ' ') }} F</span>
-                </div>
-            {% else %}
-                <p class="text-sm text-destructive">
-                    Aucune tranche : ce tarif ne peut rien payer tant qu'il n'en a pas.
-                </p>
-            {% endfor %}
-        </twig:Card:Content>
-    </twig:Card>
-{% endif %}
 
 <twig:Card>
     <twig:Card:Content class="pt-6 flex flex-wrap items-center justify-between gap-3">

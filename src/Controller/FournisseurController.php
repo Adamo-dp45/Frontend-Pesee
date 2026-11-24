@@ -21,7 +21,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class FournisseurController extends GestionController
 {
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */
-    private const TRIS = ['codefournisseur', 'nom', 'distanceKm', 'createdAt'];
+    private const TRIS = ['codefournisseur', 'nom', 'createdAt'];
 
     /* 'clé du formulaire' => 'filtre de l'API'. */
     private const FILTRES = [
@@ -201,7 +201,6 @@ final class FournisseurController extends GestionController
             'contact2' => $fournisseur['contact2'] ?? null,
             'reseau' => $fournisseur['reseau'] ?? null,
             'baremeTransport' => $fournisseur['baremeTransport']['id'] ?? null, // Champ vidé = il suit sa catégorie, ou rien
-            'distanceKm' => $fournisseur['distanceKm'] ?? null,
             'categorie' => $fournisseur['categorie']['id'] ?? null, // Champ vidé = il revient au prix du produit
         ], [
             'reseaux' => self::RESEAUX,

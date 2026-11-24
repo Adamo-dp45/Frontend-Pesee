@@ -98,7 +98,7 @@ final class PeseeController extends GestionController
                   silence. Le cent unième planteur manquerait à la liste déroulante sans qu'une
                   erreur ne le dise, et le filtrer deviendrait impossible depuis cet écran.
             */
-            'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomComplet'),
+            'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomAvecCode'),
             'produits' => $this->options($this->api->all('/api/produits'), 'libelle'),
         ]);
     }
@@ -182,6 +182,92 @@ final class PeseeController extends GestionController
             ]);
 
             $this->addFlash('success', 'Le prix au kilo de cette pesée est enregistré.');
+        } catch(ApiException $e) {
+            $this->addFlash('danger', $e->getMessage());
+        }
+
+        return $retour;
+    }
+
+    /*
+        - LE TRANSPORT ÉCRIT À LA MAIN, pendant exact de la prime sur l'autre part : un détour
+          imprévu, une route coupée, un second voyage. Deux routes et non une, parce que les deux
+          parts se ferment indépendamment — la récolte peut être réglée quand le trajet ne l'est
+          pas encore.
+    */
+    #[Route('/{id<\d+>}/transport', name: 'transport', methods: ['POST'])]
+    #[IsGranted('OPERATION_MODIFIER')]
+    public function transport(int $id, Request $request): Response
+    {
+        $retour = $this->redirectToRoute('pesee.voir', ['id' => $id]);
+
+        if(!$this->jetonValide($request)) {
+            $this->addFlash('danger', self::JETON_INVALIDE);
+
+            return $retour;
+        }
+
+        try {
+            $this->api->patch('/api/operations/' . $id . '/montant-transport', [
+                'montant' => (int) $request->request->get('montant', 0),
+                'motif' => $this->ouRien($request, 'motif'),
+            ]);
+
+            $this->addFlash('success', 'Le transport de cette pesée est enregistré.');
+        } catch(ApiException $e) {
+            $this->addFlash('danger', $e->getMessage());
+        }
+
+        return $retour;
+    }
+
+    /*
+        - VERSER PLUSIEURS PESÉES D'UN MÊME PLANTEUR, en un geste. Au guichet il se présente avec
+          trois tickets ; les régler un par un, c'est trois fois l'écran et trois fois le risque
+          d'en oublier un.
+
+        - AUCUN MONTANT NE REMONTE D'ICI : cocher une pesée veut dire la régler en entier, et c'est
+          l'API qui calcule ce qui reste à engager sur chacune. Le seul choix relayé est la PART.
+
+        - ELLE REDIRIGE TOUJOURS, succès comme refus, et revient sur la file AVEC SES FILTRES : dans
+          cette application un POST ne rend jamais une vue, Turbo l'avalerait.
+
+        - LE COMPTE RENDU NOMME CE QUI EST SORTI, et non ce qui avait été demandé : une pesée
+          réglée à l'autre guichet pendant qu'on cochait est écartée en silence par l'API, et
+          l'opérateur doit lire ce qui a vraiment quitté la caisse.
+    */
+    #[Route('/versement-groupe', name: 'verser_groupe', methods: ['POST'])]
+    #[IsGranted('PAIEMENT_PAYER')]
+    public function verserGroupe(Request $request): Response
+    {
+        $retour = $this->redirectToRoute('pesee.a_payer', $request->query->all());
+
+        if(!$this->jetonValide($request)) {
+            $this->addFlash('danger', self::JETON_INVALIDE);
+
+            return $retour;
+        }
+
+        $part = (string) $request->request->get('part', 'tout');
+
+        try {
+            $resultat = $this->api->post('/api/paiements/lot', [
+                'operationIds' => array_map('intval', (array) $request->request->all('operationIds')),
+                /* 'tout' n'est pas une part pour l'API : c'est l'absence de choix, donc null. */
+                'part' => in_array($part, ['RECOLTE', 'TRANSPORT'], true) ? $part : null,
+                'modeReglement' => (string) $request->request->get('modeReglement', 'ESPECES'),
+                'numeroCheque' => $this->ouRien($request, 'numeroCheque'),
+            ]);
+
+            $nombre = (int) ($resultat['nombre'] ?? 0);
+
+            $this->addFlash('success', sprintf(
+                '%d pesée%s réglée%s : %s F CFA remis au planteur.',
+                $nombre,
+                $nombre > 1 ? 's' : '',
+                $nombre > 1 ? 's' : '',
+                number_format((int) ($resultat['montant'] ?? 0), 0, ',', ' ')
+            ));
         } catch(ApiException $e) {
             $this->addFlash('danger', $e->getMessage());
         }

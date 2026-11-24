@@ -7,7 +7,6 @@ import { initSidebar, initSidebarResize } from './modules/sidebar.js';
 import { initGraphiques } from './modules/graphiques.js';
 import { initConfirmation } from './modules/confirmation.js';
 import { initModeReglement } from './modules/mode_reglement.js';
-import { initCollection } from './modules/collection.js';
 import { initSurcouche } from './modules/surcouche.js';
 
 /*
@@ -88,7 +87,6 @@ function cablerLeCorps() {
     initSidebar()
     initGraphiques()
     initModeReglement()
-    initCollection() // Les tranches d'un barème, qui se saisissent justement sur un formulaire refusable
 }
 
 document.addEventListener('turbo:load', cablerLeCorps)

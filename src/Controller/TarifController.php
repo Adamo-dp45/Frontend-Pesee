@@ -66,7 +66,7 @@ final class TarifController extends GestionController
             'produits' => $this->api->all('/api/produits'),
             /* La liste porte désormais la grille de chaque catégorie : on lit les trois étages sans ouvrir une fiche. */
             'categories' => $this->api->all('/api/categorie_fournisseurs'),
-            'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomComplet'),
+            'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomAvecCode'),
             /*
                 - LES PLANTEURS TARIFÉS À PART, et eux seuls. Une opération dédiée, parce que la
                   grille d'un planteur se lit à travers une relation : la publier sur la collection

@@ -28,12 +28,14 @@ export interface UserBref {
     email?: string
 }
 
-/* Les trois façons de facturer un trajet. L'API rend aussi le libellé, déjà traduit. */
-export type ModeTransport = 'AU_KILO' | 'FORFAIT' | 'TRANCHES'
+/* Les deux façons de facturer un trajet. L'API rend aussi le libellé, déjà traduit. */
+export type ModeTransport = 'AU_KILO' | 'FORFAIT'
 
 /*
-    - Un barème de transport. Les tranches n'arrivent que sur la FICHE ('read:…:item') : une suite
-      d'intervalles ne tient pas dans une cellule de liste, et c'est sa cohérence qu'on vient voir.
+    - Un barème de transport. Les BORNES sont descriptives : elles disent pour quel kilométrage ce
+      tarif a été pensé, et c'est ce qui distingue deux forfaits de même montant. Aucun calcul ne
+      les lit — un barème par tranches allait autrefois chercher la distance du planteur, et c'est
+      exactement ce qu'on a retiré.
 */
 export interface BaremeTransport {
     id: number
@@ -44,6 +46,9 @@ export interface BaremeTransport {
     prixAuKilo: number | null
     /* Mode « forfait » seulement, nul ailleurs. */
     montant: number | null
+    /* Les deux bornes sont facultatives, et les quatre combinaisons ont un sens. */
+    kmMin: number | null
+    kmMax: number | null
     createdAt: string | null
 }
 
@@ -97,8 +102,6 @@ export interface Fournisseur extends AvecPesees {
     reseau: ReseauMobile | null
     /* Son barème de transport, ou null : on ne paie pas de trajet à la plupart des planteurs. */
     baremeTransport: BaremeBref | null
-    /* La distance de son trajet. Elle ne sert qu'aux barèmes par tranches, qui l'exigent. */
-    distanceKm: number | null
     statut: Statut
     site: SiteBref | null
     /* Nulle pour la quasi-totalité des planteurs : ils sont payés au prix du produit. */
@@ -111,7 +114,6 @@ export interface Fournisseur extends AvecPesees {
     motifNonPayable: string | null
     /* Le barème qui s'applique VRAIMENT, celui de sa catégorie compris. 'baremeTransport' ne porte que le sien. */
     transportApplique: string | null
-    motifTransportIndisponible: string | null
     createdAt: string | null
 }
 

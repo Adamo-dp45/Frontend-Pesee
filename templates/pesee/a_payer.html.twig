@@ -62,5 +62,6 @@
         produits: produits,
         multiSite: not app.user.estOperateur,
         jeton: csrf_token('gestion'),
+        urlVersementGroupe: path('pesee.verser_groupe'),
     }) }}></div>
 {% endblock %}

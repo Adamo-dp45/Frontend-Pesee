@@ -51,7 +51,6 @@ export interface Pesee {
     /* Comment le transport a été calculé : « Forfait », « 15 F le kilo », « de 20 à 50 km (35 km) ». */
     explicationTransport: string | null
     /* Pourquoi il est resté à zéro alors qu'un barème existe, ou null. */
-    motifTransportIncalculable: string | null
     montantdu: number | null
     /* Le transport payé EN PLUS de la récolte, aux planteurs qui la livrent eux-mêmes. 'montantdu'
        reste la valeur de la récolte seule : les deux ne s'additionnent que dans le payable. */

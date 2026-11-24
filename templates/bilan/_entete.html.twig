@@ -15,13 +15,24 @@
     - Paramètres : 'titre', 'description', 'excel' et 'pdf' (noms de routes), 'criteres',
       'periode', 'queryParams'.
 #}
-<div class="flex flex-wrap items-start justify-between gap-4 mb-6">
-    <div>
+{#
+    - PAS DE 'flex-wrap' SUR CETTE LIGNE, et c'est la correction qui compte. Avec lui, une
+      description un peu longue élargit le bloc de gauche jusqu'à faire tomber les actions
+      DESSOUS : le grand livre, dont la description porte un lien vers la trésorerie, perdait sa
+      période sous le titre alors que les deux autres bilans la gardaient à droite. Même
+      gabarit, même code, trois résultats — c'est le texte qui décidait de la mise en page.
+
+    - CE QUI LA TIENT : 'min-w-0' à gauche, qui autorise la description à passer à la ligne au
+      lieu de pousser, et 'shrink-0' à droite, qui interdit aux actions de se comprimer. Sous
+      640 px la ligne se replie en colonne, comme partout ailleurs.
+#}
+<div class="flex items-start justify-between gap-4 mb-6 max-sm:flex-col max-sm:gap-3">
+    <div class="min-w-0">
         <h1 class="text-2xl font-semibold tracking-tight">{{ titre }}</h1>
         <p class="text-sm text-muted-foreground mt-1">{{ description|raw }}</p>
     </div>
 
-    <div class="flex flex-col items-end gap-2">
+    <div class="flex shrink-0 flex-col items-end gap-2 max-sm:w-full max-sm:items-stretch">
         <form method="get" class="flex flex-wrap items-end gap-2">
             {% for cle, valeur in queryParams %}
                 {% if cle not in ['du', 'au', 'page'] and valeur is not iterable %}

@@ -143,12 +143,10 @@ export default function TablePesees({ items, meta, queryParams, sortMeta, payabl
             cell: ({ row }) => (
                 <div className="whitespace-nowrap">
                     <div>{nombre(row.original.montanttransport, 'F')}</div>
-                    {/* Un barème qui ne peut rien donner le DIT, au lieu de figer un zéro muet */}
-                    {row.original.motifTransportIncalculable
-                        ? <div className="text-xs text-destructive">{row.original.motifTransportIncalculable}</div>
-                        : row.original.explicationTransport && (
-                            <div className="text-xs text-muted-foreground">{row.original.explicationTransport}</div>
-                        )}
+                    {/* D'où sort ce montant : « 15 F le kilo », « Forfait », et les bornes du tarif quand il en porte */}
+                    {row.original.explicationTransport && (
+                        <div className="text-xs text-muted-foreground">{row.original.explicationTransport}</div>
+                    )}
                 </div>
             ),
         },
