@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Domain\Builder\TableQueryBuilder;
 use App\Domain\Helper\ApiHelper;
 use App\Domain\Helper\TableHelper;
+use App\Domain\Service\PieceJointeService;
 use App\Security\Exception\ApiException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,7 +43,8 @@ final class PeseeController extends GestionController
     public function __construct(
         private readonly ApiHelper $api,
         private readonly TableHelper $table,
-        private readonly TableQueryBuilder $tableQuery
+        private readonly TableQueryBuilder $tableQuery,
+        private readonly PieceJointeService $pieces
     )
     {
     }
@@ -134,7 +136,7 @@ final class PeseeController extends GestionController
         $mode = (string) $request->request->get('modeReglement', 'ESPECES');
 
         try {
-            $this->api->post('/api/paiements', [
+            $versement = $this->api->post('/api/paiements', [
                 'operationId' => $id,
                 'montantProduit' => (int) $request->request->get('montantProduit', 0),
                 'montantTransport' => (int) $request->request->get('montantTransport', 0),
@@ -145,7 +147,24 @@ final class PeseeController extends GestionController
                 'numeroCheque' => $this->ouRien($request, 'numeroCheque'),
             ]);
 
-            $this->addFlash('success', $this->messageVersement($mode));
+            /*
+                - LA PHOTO DU REÇU SIGNÉ, prise dans la foulée. C'est ici qu'elle a le plus de sens :
+                  l'opérateur a le planteur, le papier et le téléphone en main au même instant, et
+                  c'est la seule occasion — un versement ne se justifie pas après coup.
+                - La modale n'a qu'UN champ, pas les trois du formulaire complet : le numéro de pièce
+                  comptable est une notion de classeur, et personne ne l'a au guichet. L'intitulé
+                  manquant, c'est le nom du fichier qui s'affichera.
+            */
+            $echec = $this->pieces->deposer(
+                $request->files->get('justificatif'),
+                'PAIEMENT',
+                (int) ($versement['id'] ?? 0)
+            );
+
+            $this->addFlash(
+                $echec === null ? 'success' : 'warning',
+                $this->pieces->message($this->messageVersement($mode), $echec)
+            );
         } catch(ApiException $e) {
             $this->addFlash('danger', $e->getMessage());
         }
@@ -261,13 +280,30 @@ final class PeseeController extends GestionController
 
             $nombre = (int) ($resultat['nombre'] ?? 0);
 
-            $this->addFlash('success', sprintf(
-                '%d pesée%s réglée%s : %s F CFA remis au planteur.',
-                $nombre,
-                $nombre > 1 ? 's' : '',
-                $nombre > 1 ? 's' : '',
-                number_format((int) ($resultat['montant'] ?? 0), 0, ',', ' ')
-            ));
+            /*
+                - UNE DÉCHARGE POUR LE LOT, posée sur CHACUNE de ses lignes. Le planteur signe un
+                  seul papier ; le modèle, lui, tient une pièce par ligne d'argent sans exception.
+                  L'accrocher à la première seulement ferait paraître les autres injustifiées.
+                - Les identifiants viennent de l'API ('ids'), et ce sont ceux des versements
+                  RÉELLEMENT écrits : une pesée réglée à l'autre guichet pendant qu'on cochait est
+                  écartée en silence, et sa ligne n'existe pas.
+            */
+            $echec = $this->pieces->deposerSurPlusieurs(
+                $request->files->get('justificatif'),
+                'PAIEMENT',
+                (array) ($resultat['ids'] ?? [])
+            );
+
+            $this->addFlash(
+                $echec === null ? 'success' : 'warning',
+                $this->pieces->message(sprintf(
+                    '%d pesée%s réglée%s : %s F CFA remis au planteur.',
+                    $nombre,
+                    $nombre > 1 ? 's' : '',
+                    $nombre > 1 ? 's' : '',
+                    number_format((int) ($resultat['montant'] ?? 0), 0, ',', ' ')
+                ), $echec)
+            );
         } catch(ApiException $e) {
             $this->addFlash('danger', $e->getMessage());
         }
@@ -296,23 +332,15 @@ final class PeseeController extends GestionController
     /**
      * La période, traduite en deux bornes sur la date de SORTIE du camion.
      *
-     * Le filtre de table écrit 'periode_debut' et 'periode_fin' dans l'URL ; l'API attend les
-     * bornes du 'DateFilter'. La traduction vit ici, une fois, et sert à la liste comme au total.
-     *
-     * La borne haute couvre la journée entière : sans l'heure, « au 20/11 » s'arrête à minuit et
-     * laisse dehors toutes les pesées du jour qu'on vient de demander.
+     * La traduction elle-même vit sur 'GestionController' : trois écrans la font désormais, sur
+     * trois champs différents. Ici on ne décide que du champ — ce qui date une pesée est le
+     * second passage, pas sa création.
      *
      * @return array<string, string>
      */
     private function bornes(Request $request): array
     {
-        $debut = trim((string) $request->query->get('periode_debut', ''));
-        $fin = trim((string) $request->query->get('periode_fin', ''));
-
-        return array_filter([
-            'peseeAt2[after]' => $debut !== '' ? $debut : null,
-            'peseeAt2[before]' => $fin !== '' ? $fin . ' 23:59:59' : null,
-        ], static fn(?string $borne): bool => $borne !== null);
+        return $this->bornesDePeriode($request, 'peseeAt2');
     }
 
     #[Route('/{id<\d+>}', name: 'voir', methods: ['GET'])]

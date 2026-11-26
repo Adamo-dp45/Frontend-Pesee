@@ -4,6 +4,9 @@
 
 {% set totaux = stats.totaux|default({}) %}
 {% set soldes = stats.soldes|default({}) %}
+{# La créance ignore la période : c'est toute la file du guichet, et c'est elle qui dimensionne la trésorerie #}
+{% set creance = stats.creance|default({}) %}
+{% set demandes = stats.demandes|default({}) %}
 
 {% block body %}
     <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
@@ -53,32 +56,110 @@
         </twig:Alert>
     {% endif %}
 
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+    {#
+        - DE L'ARGENT QUI NE PEUT PAS SORTIR. Une pesée dont le produit n'est pas tarifé ne vaut
+          rien, ne se règle pas, et ne quitte jamais la file du guichet. Depuis que le poste ne
+          tarife plus, tout produit créé par un peseur naît à zéro : le cas n'est pas rare, c'est
+          le cas NORMAL d'un produit neuf.
+        - Personne ne le remarque tant qu'un planteur ne réclame pas, et c'est pour ça que ça
+          figure sur l'accueil plutôt que dans une colonne rouge au fond d'une liste.
+        - Le lien mène aux PRODUITS, pas aux pesées : c'est là que ça se corrige, et une seule
+          saisie revalorise toutes les pesées qui attendaient.
+    #}
+    {% if creance.nbSansPrix|default(0) > 0 %}
+        <twig:Alert variant="warning" class="mb-6">
+            <twig:ux:icon name="lucide:circle-alert" class="size-4" />
+            <twig:Alert:Title>
+                {{ creance.nbSansPrix }} pesée{{ creance.nbSansPrix > 1 ? 's' : '' }} attend{{ creance.nbSansPrix > 1 ? 'ent' : '' }} le prix de son produit
+            </twig:Alert:Title>
+            <twig:Alert:Description>
+                Elles ne valent rien tant que personne ne tarife, et aucune ne sortira de la file du guichet.
+                <a href="{{ path('produit.index', { prix: '0' }) }}" class="font-medium underline underline-offset-4">
+                    Voir les produits en attente de prix
+                </a>
+            </twig:Alert:Description>
+        </twig:Alert>
+    {% endif %}
+
+    {#
+        - DEUX RANGÉES, ET ELLES NE RÉPONDENT PAS À LA MÊME QUESTION. La première dit ce qui a été
+          pesé sur la période et ce que ça vaut, décomposé par part depuis qu'on règle la récolte et
+          le transport séparément. La seconde dit où en est l'argent, et elle ignore la période.
+        - Les mélanger, c'était l'écran d'avant : « Montant dû » et « Ma caisse » côte à côte, deux
+          grandeurs sans rapport que l'œil additionne.
+    #}
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-4">
         {{ include('tableau_de_bord/_kpi.html.twig', {
             titre: 'Tonnage net', valeur: (totaux.tonnageNet|default(0)) / 1000, unite: 't',
             detail: (totaux.nbPesees|default(0)) ~ ' pesée(s) terminée(s)', icone: 'lucide:weight'
         }) }}
         {{ include('tableau_de_bord/_kpi.html.twig', {
-            titre: 'Montant dû aux planteurs', valeur: totaux.montantDu|default(0), unite: 'F',
+            titre: 'Récolte', valeur: totaux.montantDu|default(0), unite: 'F',
             detail: (totaux.montantPaye|default(0))|number_format(0, ',', ' ') ~ ' F déjà versés', icone: 'lucide:banknote'
         }) }}
+        {#
+            - Le transport ne s'additionne NULLE PART ailleurs que dans le payable : l'ajouter à la
+              récolte gonflerait la valeur de la production et élargirait l'assiette de l'épargne.
+              D'où sa propre tuile, et non une ligne sous la précédente.
+        #}
         {{ include('tableau_de_bord/_kpi.html.twig', {
-            titre: 'Reste à payer', valeur: totaux.montantRestant|default(0), unite: 'F',
-            detail: 'sur la période affichée', icone: 'lucide:hand-coins'
+            titre: 'Transport', valeur: totaux.montantTransport|default(0), unite: 'F',
+            detail: 'payé en plus, jamais prélevé', icone: 'lucide:truck'
         }) }}
         {#
-            - L'opérateur ne voit que la caisse de ses ponts bascules : l'API ne lui envoie même pas
-              le solde de l'entreprise. Afficher « Trésorerie » avec un total amputé mentirait.
+            - La retenue de la période d'un côté, la dette totale de l'autre : le mois dit le rythme,
+              le total dit ce qu'on devra rendre. L'opérateur ne voit que le premier — l'épargne est
+              une dette de l'ENTREPRISE, et l'API ne la lui envoie pas.
         #}
-        {% if soldes.entreprise is null %}
+        {# La tuile tronque : 'detail' tient sur une ligne, et une phrase coupée au milieu ne dit plus rien #}
+        {{ include('tableau_de_bord/_kpi.html.twig', {
+            titre: 'Mise en compte', valeur: totaux.retenue|default(0), unite: 'F',
+            detail: soldes.epargneDue is null
+                ? 'retenu sur la période'
+                : (soldes.epargneDue)|number_format(0, ',', ' ') ~ ' F dus en tout',
+            icone: 'lucide:piggy-bank'
+        }) }}
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+        {#
+            - LES DEUX RESTES, NOMMÉS À PART. Celui-ci s'arrête à la période affichée ; celui d'à
+              côté compte toute la file du guichet. Ils portaient le même nom sur deux écrans et ne
+              donnaient pas le même nombre — on croyait comparer, on comparait deux choses.
+        #}
+        {{ include('tableau_de_bord/_kpi.html.twig', {
+            titre: 'Reste sur la période', valeur: totaux.montantRestant|default(0), unite: 'F',
+            detail: 'les deux parts, moins la retenue', icone: 'lucide:hand-coins'
+        }) }}
+        {{ include('tableau_de_bord/_kpi.html.twig', {
+            titre: 'Créance totale', valeur: creance.total|default(0), unite: 'F',
+            detail: (creance.nbPesees|default(0)) ~ ' pesée(s) dans la file, toutes dates',
+            icone: 'lucide:receipt-text'
+        }) }}
+        {#
+            - CE QU'ON PEUT ENCORE ENGAGER, et non le solde brut. L'immobilisé est déjà sorti de la
+              caisse sans réponse de la passerelle : l'afficher comme disponible annonce de l'argent
+              qui n'est plus là, et c'est au guichet, devant le planteur, qu'on l'apprend.
+            - L'épargne due n'en est PAS retranchée : les billets sont bien dans le tiroir, c'est une
+              dette qui naît à côté. Elle se lit sur sa propre tuile.
+        #}
+        {{ include('tableau_de_bord/_kpi.html.twig', {
+            titre: soldes.entreprise is null ? 'Disponible à mon guichet' : 'Disponible aux guichets',
+            valeur: soldes.disponible|default(0), unite: 'F',
+            detail: (soldes.immobilise|default(0)) > 0
+                ? (soldes.immobilise)|number_format(0, ',', ' ') ~ ' F en cours de transfert'
+                : 'aucun transfert en cours',
+            icone: 'lucide:wallet'
+        }) }}
+        {#
+            - L'opérateur tient la caisse d'un poste : l'API ne lui envoie même pas le solde de
+              l'entreprise, et une tuile à zéro se lirait « elle n'a plus rien ». On ne l'affiche pas.
+        #}
+        {% if soldes.entreprise is not null %}
             {{ include('tableau_de_bord/_kpi.html.twig', {
-                titre: 'Ma caisse', valeur: soldes.sites|default(0), unite: 'F',
-                detail: 'de quoi payer les planteurs', icone: 'lucide:wallet'
-            }) }}
-        {% else %}
-            {{ include('tableau_de_bord/_kpi.html.twig', {
-                titre: 'Trésorerie', valeur: soldes.entreprise + (soldes.sites|default(0)), unite: 'F',
-                detail: (soldes.sites|default(0))|number_format(0, ',', ' ') ~ ' F dans les caisses', icone: 'lucide:wallet'
+                titre: 'Caisses de l\'entreprise', valeur: soldes.entreprise, unite: 'F',
+                detail: (soldes.sites|default(0))|number_format(0, ',', ' ') ~ ' F dans les postes',
+                icone: 'lucide:landmark'
             }) }}
         {% endif %}
     </div>
@@ -89,6 +170,43 @@
             <twig:Alert:Description>
                 {{ totaux.nbEnCours }} camion(s) actuellement sur un pont bascule, en attente du second passage.
                 Ces pesées n'ont pas encore de poids net et ne comptent pas dans les totaux.
+            </twig:Alert:Description>
+        </twig:Alert>
+    {% endif %}
+
+    {#
+        - CE QUI ATTEND UNE DÉCISION. Trois guichets de demandes, et il fallait ouvrir trois écrans
+          pour savoir s'il y avait quelque chose à trancher. Une demande qui dort ne lève rien :
+          l'opérateur attend ses fonds, le planteur attend son argent, et personne n'est prévenu.
+        - LE DÉTAIL ET NON LE TOTAL : « 3 demandes » ne dit pas quel écran ouvrir. On ne nomme que
+          les files non vides — une ligne « 0 retrait » occupe la place sans rien apprendre.
+        - L'opérateur les voit aussi : ce sont SES demandes qui dorment là, et le savoir lui évite
+          d'en déposer une seconde.
+    #}
+    {% if demandes.total|default(0) > 0 %}
+        <twig:Alert variant="info" class="mb-6">
+            <twig:ux:icon name="lucide:inbox" class="size-4" />
+            <twig:Alert:Title>
+                {{ demandes.total }} demande{{ demandes.total > 1 ? 's' : '' }} en attente
+            </twig:Alert:Title>
+            <twig:Alert:Description>
+                <span class="flex flex-wrap gap-x-4 gap-y-1">
+                    {% if demandes.solde|default(0) > 0 %}
+                        <a href="{{ path('demande.index') }}" class="font-medium underline underline-offset-4">
+                            {{ demandes.solde }} dotation{{ demandes.solde > 1 ? 's' : '' }} de caisse
+                        </a>
+                    {% endif %}
+                    {% if demandes.prelevement|default(0) > 0 %}
+                        <a href="{{ path('prelevement.index') }}" class="font-medium underline underline-offset-4">
+                            {{ demandes.prelevement }} mise{{ demandes.prelevement > 1 ? 's' : '' }} en compte
+                        </a>
+                    {% endif %}
+                    {% if demandes.retrait|default(0) > 0 %}
+                        <a href="{{ path('retrait.index') }}" class="font-medium underline underline-offset-4">
+                            {{ demandes.retrait }} retrait{{ demandes.retrait > 1 ? 's' : '' }} d'épargne
+                        </a>
+                    {% endif %}
+                </span>
             </twig:Alert:Description>
         </twig:Alert>
     {% endif %}

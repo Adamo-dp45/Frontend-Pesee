@@ -153,6 +153,12 @@ class ApiHelper
         return [
             'body' => $response->getContent(false),
             'content_type' => $response->getHeaders(false)['content-type'][0] ?? 'application/octet-stream',
+            /*
+                - LE NOM DU FICHIER VIENT DE L'API, et c'est pour ça qu'on relaie cet en-tête : elle
+                  seule connaît le nom d'origine, le disque ne porte qu'un nom aléatoire. Le
+                  fabriquer ici obligerait à redemander la pièce en JSON pour un simple libellé.
+            */
+            'disposition' => $response->getHeaders(false)['content-disposition'][0] ?? null,
             'status' => $status
         ];
     }
@@ -161,8 +167,16 @@ class ApiHelper
     {
         $formFields = [];
 
+        /*
+            - UN SCALAIRE PART TEL QUEL, et c'est la correction du 25/11/2026. Tout passait par
+              'json_encode', qui transforme 'DEMANDE_SOLDE' en '"DEMANDE_SOLDE"' — guillemets
+              compris. L'API recevait un type de ligne qu'elle ne connaissait pas et refusait, en
+              nommant d'ailleurs exactement la valeur attendue.
+            - Ce helper n'avait jamais servi : il attendait le premier téléversement pour montrer
+              ce défaut. Un tableau, lui, n'a pas de représentation en multipart et garde son JSON.
+        */
         foreach($fields as $name => $value) {
-            $formFields[$name] = json_encode($value);
+            $formFields[$name] = is_scalar($value) ? (string) $value : json_encode($value);
         }
 
         foreach($files as $name => $uploadedFile) {

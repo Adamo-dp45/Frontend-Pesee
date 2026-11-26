@@ -4,7 +4,7 @@ import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { Badge } from '@/assets/components/ui/badge'
 import { ServerDataTable } from '../../components/server/server-data-table'
 import { entetesDepuis } from '../../components/server/server-data-table-column-header'
-import { dateHeure, montant, texte } from '../../components/cellules'
+import { CelluleJustificatif, dateHeure, montant, texte } from '../../components/cellules'
 import { ServerMeta, ServerTableFilter, SortMeta } from '../../hooks/useServerTable'
 import { MouvementCaisse } from '../../models/gestion.model'
 
@@ -20,8 +20,16 @@ import { MouvementCaisse } from '../../models/gestion.model'
       écriture inverse, jamais en réécrivant l'histoire.
 */
 
+/*
+    - Le chemin vers la pièce est composé par le contrôleur, et il est nul quand l'écriture n'en
+      porte pas. Seules deux natures en ont une aujourd'hui — la recharge et la dotation, les deux
+      seuls gestes de caisse qui partent d'un formulaire. Les autres naissent d'un versement ou
+      d'une demande, et c'est CELLE-LÀ qui porte le papier.
+*/
+type Ligne = MouvementCaisse & { urlJustificatif: string | null }
+
 interface Props {
-    items: MouvementCaisse[]
+    items: Ligne[]
     meta: ServerMeta
     queryParams: Record<string, string>
     sortMeta: SortMeta
@@ -38,7 +46,7 @@ interface Props {
 export default function TableMouvements({ items, meta, queryParams, sortMeta, sites, natures }: Props) {
     const entete = entetesDepuis(sortMeta)
 
-    const colonnes: ColumnDef<MouvementCaisse, unknown>[] = [
+    const colonnes: ColumnDef<Ligne, unknown>[] = [
         {
             id: 'createdAt',
             header: () => entete('createdAt', 'Date'),
@@ -117,6 +125,18 @@ export default function TableMouvements({ items, meta, queryParams, sortMeta, si
             cell: ({ row }) => row.original.effectuePar
                 ? <span className="text-xs">{row.original.effectuePar.nomComplet}</span>
                 : <span className="text-xs text-muted-foreground">Automatique</span>,
+        },
+        {
+            id: 'justificatif',
+            header: 'Justificatif',
+            /*
+                - LE TIRET EST LA RÉPONSE HABITUELLE, et c'est normal : la plupart des écritures
+                  naissent d'un versement ou d'une demande, qui portent elles-mêmes le papier. Seuls
+                  la recharge et la dotation se justifient ici, parce qu'elles seules partent d'un
+                  formulaire sans autre ligne derrière.
+                - En lecture seule, comme partout : le bordereau se joint au moment du geste.
+            */
+            cell: ({ row }) => <CelluleJustificatif url={row.original.urlJustificatif} piece={row.original.pieceJointe} />,
         },
     ]
 

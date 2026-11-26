@@ -25,5 +25,5 @@
         </twig:Alert>
     {% endif %}
 
-    {% include 'retrait/_form.html.twig' with { button: 'Enregistrer' } %}
+    {% include 'retrait/_form.html.twig' with { button: 'Enregistrer', piece: demande.pieceJointe|default(null), urlPiece: urlJustificatif|default(null) } %}
 {% endblock %}

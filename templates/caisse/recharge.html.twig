@@ -62,6 +62,16 @@
                 {{ form_row(form.montant) }}
                 {{ form_row(form.motif) }}
             </div>
+
+            {# Le bordereau de la banque : c'est la seule pièce qui dise d'où vient cet argent, puisqu'il n'a pas de contrepartie dans le système #}
+            <div class="mt-6 grid gap-4 border-t border-border pt-4">
+                {{ form_row(form.justificatif) }}
+                <div class="grid gap-4 sm:grid-cols-2">
+                    {{ form_row(form.justificatifReference) }}
+                    {{ form_row(form.justificatifLibelle) }}
+                </div>
+            </div>
+
             <div class="mt-6 flex items-center justify-end gap-3 border-t border-border pt-4">
                 <a href="{{ path('caisse.index') }}" class="btn btn-secondary">Annuler</a>
                 <button class="btn btn-primary">Recharger</button>

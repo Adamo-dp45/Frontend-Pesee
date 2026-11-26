@@ -1,0 +1,157 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Relevés{% endblock %}
+
+{% block body %}
+    <div class="flex items-start justify-between gap-4 mb-6 max-sm:flex-col max-sm:gap-3">
+        <div class="min-w-0">
+            <h1 class="text-2xl font-semibold tracking-tight">Relevés</h1>
+            <p class="text-sm text-muted-foreground mt-1">
+                Des documents à remettre, pas des écrans à consulter — {{ periode.libelle }}.
+            </p>
+        </div>
+
+        {#
+            - LA PÉRIODE EST COMMUNE AUX DEUX RELEVÉS, et elle se pose ici plutôt que dans chaque
+              carte : on tire le plus souvent les deux documents du même mois, et la saisir deux
+              fois invite à se tromper d'une date entre les deux.
+        #}
+        <form method="get" class="flex shrink-0 flex-wrap items-end gap-2 max-sm:w-full">
+            <div>
+                <twig:Label for="du" class="text-xs">Du</twig:Label>
+                <twig:Input type="date" id="du" name="du" value="{{ periode.du }}" class="h-9" />
+            </div>
+            <div>
+                <twig:Label for="au" class="text-xs">Au</twig:Label>
+                <twig:Input type="date" id="au" name="au" value="{{ periode.au }}" class="h-9" />
+            </div>
+            <twig:Button type="submit" size="sm">Appliquer</twig:Button>
+        </form>
+    </div>
+
+    {#
+        - POURQUOI CET ÉCRAN NE MONTRE AUCUN CHIFFRE. Il ne porte que des paramètres : un aperçu
+          serait un quatrième endroit où lire les mêmes montants, et deux écrans de la même donnée
+          finissent toujours par ne plus filtrer pareil. Ce qu'on vient chercher ici, c'est le
+          document lui-même.
+
+        - LES DEUX BOUTONS SONT LE MÊME FORMULAIRE. 'formaction' change l'adresse selon le format :
+          une seule saisie, deux sorties, et pas de champ « format » à choisir avant de cliquer.
+          Turbo laisse passer '.pdf' et '.xlsx' — ils sont dans sa liste d'extensions non
+          navigables — donc rien à désactiver ici.
+    #}
+    <div class="grid gap-4 lg:grid-cols-2">
+        <twig:Card>
+            <twig:Card:Header>
+                <twig:Card:Title>Relevé de compte d'un planteur</twig:Card:Title>
+                <twig:Card:Description>
+                    Ses livraisons, ce qu'on lui a réglé, et son compte d'épargne. C'est le document
+                    qu'un planteur emporte, et celui qu'un établissement financier demande avant de
+                    lui prêter.
+                </twig:Card:Description>
+            </twig:Card:Header>
+            <twig:Card:Content>
+                <form method="get" action="{{ path('releve.planteur', { format: 'pdf' }) }}" target="_blank" rel="noopener" class="grid gap-4">
+                    <input type="hidden" name="du" value="{{ periode.du }}">
+                    <input type="hidden" name="au" value="{{ periode.au }}">
+
+                    <div class="grid gap-2">
+                        <twig:Label for="planteur">Planteur</twig:Label>
+                        <select id="planteur" name="planteur" required class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+                            <option value="">— Choisir un planteur —</option>
+                            {% for id, libelle in planteurs %}
+                                <option value="{{ id }}">{{ libelle }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    {#
+                        - LA CASE NE CACHE PAS QU'UNE SECTION : elle ajoute la colonne des RETENUES
+                          aux livraisons et le solde du compte en tête. Une mise en compte est de
+                          l'argent qu'on ne verse pas — la taire ferait passer une pesée soldée pour
+                          un impayé.
+                        - Cochée par défaut : l'épargne fait partie de la position du planteur, et
+                          l'écarter est le cas particulier.
+                    #}
+                    <label for="epargne" class="flex items-start gap-3 rounded-md border border-border px-3 py-2.5">
+                        <input type="checkbox" id="epargne" name="epargne" value="1" checked class="mt-0.5 size-4 rounded border-input">
+                        <span>
+                            <span class="block text-sm font-medium">Inclure l'épargne</span>
+                            <span class="block text-xs text-muted-foreground mt-0.5">
+                                Les mises en compte et les retraits, et la colonne des retenues sur
+                                ses livraisons.
+                            </span>
+                        </span>
+                    </label>
+
+                    <div class="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
+                        <twig:Button type="submit" variant="outline" size="sm" formaction="{{ path('releve.planteur', { format: 'xlsx' }) }}" formtarget="_self">
+                            <twig:ux:icon name="lucide:file-spreadsheet" class="size-4" />
+                            Excel
+                        </twig:Button>
+                        <twig:Button type="submit" size="sm">
+                            <twig:ux:icon name="lucide:printer" class="size-4" />
+                            Imprimer
+                        </twig:Button>
+                    </div>
+                </form>
+            </twig:Card:Content>
+        </twig:Card>
+
+        <twig:Card>
+            <twig:Card:Header>
+                <twig:Card:Title>Relevé d'activité de l'entreprise</twig:Card:Title>
+                <twig:Card:Description>
+                    Ce qui a été acheté, réglé, et ce qui reste dû — aux planteurs comme à leurs
+                    comptes d'épargne. Une synthèse : les journaux détaillés restent au bilan.
+                </twig:Card:Description>
+            </twig:Card:Header>
+            <twig:Card:Content>
+                <form method="get" action="{{ path('releve.entreprise', { format: 'pdf' }) }}" target="_blank" rel="noopener" class="grid gap-4">
+                    <input type="hidden" name="du" value="{{ periode.du }}">
+                    <input type="hidden" name="au" value="{{ periode.au }}">
+
+                    <div class="grid gap-2">
+                        <twig:Label for="site">Pont bascule</twig:Label>
+                        {# Vide = tous : c'est le cas courant, et c'est l'entreprise entière qu'on relève le plus souvent #}
+                        <select id="site" name="site" class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+                            <option value="">Tous les ponts bascules</option>
+                            {% for id, libelle in sites %}
+                                <option value="{{ id }}">{{ libelle }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    {# Dit d'avance ce que le document précisera en pied : les soldes n'ont pas de date de clôture #}
+                    <p class="rounded-md border border-border px-3 py-2.5 text-xs text-muted-foreground">
+                        Les soldes de caisse qui y figurent sont ceux du jour où le document est
+                        tiré, et non ceux de la fin de la période.
+                    </p>
+
+                    <div class="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
+                        <twig:Button type="submit" variant="outline" size="sm" formaction="{{ path('releve.entreprise', { format: 'xlsx' }) }}" formtarget="_self">
+                            <twig:ux:icon name="lucide:file-spreadsheet" class="size-4" />
+                            Excel
+                        </twig:Button>
+                        <twig:Button type="submit" size="sm">
+                            <twig:ux:icon name="lucide:printer" class="size-4" />
+                            Imprimer
+                        </twig:Button>
+                    </div>
+                </form>
+            </twig:Card:Content>
+        </twig:Card>
+    </div>
+
+    {#
+        - CE QUI N'EST PAS ICI, et où le trouver. Les trois journaux détaillés — pesées, versements,
+          grand livre — sortent déjà en PDF et en Excel depuis les bilans, avec leurs filtres. Les
+          recopier ici en ferait un second endroit où tirer le même document.
+    #}
+    <p class="mt-6 text-sm text-muted-foreground">
+        Pour le détail ligne à ligne, les journaux s'exportent depuis
+        <a href="{{ path('bilan.index') }}" class="text-primary underline-offset-4 hover:underline">le bilan des pesées</a>,
+        <a href="{{ path('bilan.versements') }}" class="text-primary underline-offset-4 hover:underline">les versements</a>
+        et <a href="{{ path('bilan.caisses') }}" class="text-primary underline-offset-4 hover:underline">le grand livre</a>.
+    </p>
+{% endblock %}

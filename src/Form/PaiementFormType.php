@@ -2,6 +2,7 @@
 
 namespace App\Form;
 
+use App\Form\Champ\Justificatif;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
@@ -105,6 +106,12 @@ class PaiementFormType extends AbstractType
                 'constraints' => [new Length(max: 50)],
             ])
         ;
+
+        /*
+            - LE REÇU SE JOINT MAINTENANT, pas plus tard : le planteur vient de signer, le papier
+              est sur le comptoir. Repoussé à un second écran, il ne serait jamais numérisé.
+        */
+        Justificatif::ajouter($builder, 'Le reçu signé par le planteur, ou le talon du chèque. PDF ou photo, 5 Mo au plus.');
     }
 
     public function configureOptions(OptionsResolver $resolver): void

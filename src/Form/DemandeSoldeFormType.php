@@ -2,6 +2,7 @@
 
 namespace App\Form;
 
+use App\Form\Champ\Justificatif;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
@@ -58,6 +59,9 @@ class DemandeSoldeFormType extends AbstractType
                 'constraints' => [new Length(max: 500)],
             ])
         ;
+
+        /* Le même champ sur les cinq écrans qui créent une ligne d'argent : une seule description, un seul jeu de limites. */
+        Justificatif::ajouter($builder, 'Le bordereau ou la pièce qui motive la demande. PDF ou photo, 5 Mo au plus.');
     }
 
     public function configureOptions(OptionsResolver $resolver): void

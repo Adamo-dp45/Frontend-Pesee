@@ -4,6 +4,12 @@ export type StatutReglement = 'NON_PAYE' | 'PARTIEL' | 'SOLDE' | 'RETENU'
 
 export interface Pesee {
     id: number
+    /* CE QUE L'API AUTORISE ENCORE À ÉCRIRE sur cette pesée : le prix au kilo se ferme au premier
+       règlement de la récolte, le transport au premier règlement du trajet. Les deux se ferment
+       indépendamment, d'où deux champs. C'est l'API qui tranche — elle connaît le déjà versé et le
+       déjà engagé — et un test recopié ici ouvrirait un formulaire qui échouerait. */
+    prixModifiable?: boolean
+    transportModifiable?: boolean
     numticket: string | null
     /* Le compteur du poste : une pesée en cours n'a pas encore de ticket, mais elle a ce numéro. */
     codepesee: string | null

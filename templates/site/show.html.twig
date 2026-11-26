@@ -180,6 +180,15 @@
                 </twig:Card:Content>
             </twig:Card>
 
+            {#
+                - LA DOTATION A QUITTÉ CETTE FICHE pour son propre écran. Trois raisons :
+                  · doter trois postes le matin demandait trois fiches ;
+                  · on dotait sans voir le solde de l'ENTREPRISE, qui est pourtant ce qu'on prélève,
+                    et que cette fiche ne montre pas ;
+                  · le formulaire postait sur une route sans vue : le moindre refus devenait un
+                    bandeau rouge, et la saisie était perdue.
+                - Il reste ici un chemin, parce que c'est de cette fiche qu'on constate un tiroir vide.
+            #}
             <twig:Card class="mb-4">
                 <twig:Card:Header>
                     <twig:Card:Title>Doter la caisse</twig:Card:Title>
@@ -190,33 +199,12 @@
                     </twig:Card:Description>
                 </twig:Card:Header>
                 <twig:Card:Content>
-                    <form method="post" action="{{ path('site.dotation', { id: site.id }) }}" class="grid gap-4">
-                        <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('gestion') }}">
-                        <div class="grid gap-4 sm:grid-cols-3">
-                            {# La dotation poste sur sa propre route, qui signale ses refus par un flash : aucune violation ne revient ici #}
-                            <div class="grid gap-2">
-                                <label for="dotation-caisse" class="text-sm font-medium">Caisse</label>
-                                {# Même habillage que le select d'affectation juste au-dessus : un seul style de liste sur cet écran #}
-                                <select id="dotation-caisse" name="caisse" required class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
-                                    <option value="">— Choisir —</option>
-                                    <option value="PHYSIQUE">Espèces</option>
-                                    <option value="NUMERIQUE">Flotte mobile money</option>
-                                </select>
-                            </div>
-                            {{ include('partials/_champ.html.twig', {
-                                nom: 'montant', label: 'Montant (F CFA)', type: 'number', requis: true
-                            }) }}
-                            {{ include('partials/_champ.html.twig', {
-                                nom: 'motif', label: 'Motif'
-                            }) }}
-                        </div>
-                        <div>
-                            <twig:Button type="submit" disabled="{{ bloque }}">Doter</twig:Button>
-                            {% if bloque %}
-                                <span class="text-xs text-muted-foreground ml-2">Débloquez le poste d'abord.</span>
-                            {% endif %}
-                        </div>
-                    </form>
+                    <twig:Button as="a" href="{{ path('caisse.dotation', { site: site.id }) }}" variant="outline">
+                        Doter ce pont bascule →
+                    </twig:Button>
+                    {% if bloque %}
+                        <span class="text-xs text-muted-foreground ml-2">Ce poste est bloqué : débloquez-le d'abord.</span>
+                    {% endif %}
                 </twig:Card:Content>
             </twig:Card>
         {% endif %}

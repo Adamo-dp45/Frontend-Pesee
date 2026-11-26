@@ -25,7 +25,10 @@ final class ActiviteController extends GestionController
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */
     private const TRIS = ['createdAt'];
 
-    /* 'clé du formulaire' => 'filtre de l'API'. */
+    /*
+        - 'clé du formulaire' => 'filtre de l'API'. La période n'y figure pas : elle ne se relaie
+          pas, elle se TRADUIT en deux bornes sur 'createdAt' — voir 'bornesDePeriode()'.
+    */
     private const FILTRES = ['type' => 'type'];
 
     /*
@@ -64,7 +67,19 @@ final class ActiviteController extends GestionController
     #[IsGranted('ACTIVITE_VOIR')]
     public function index(Request $request): Response
     {
-        $donnees = $this->table->handleIndex('/api/activites', $request->query->all(), self::FILTRES, self::TRIS);
+        /*
+            - LA PÉRIODE EST UNE BORNE D'API, pas un filtre relayé : elle passe donc par les filtres
+              FIXES, fusionnés après la liste blanche. Un journal se consulte presque toujours sur
+              une plage — « qu'est-ce qui a bougé la semaine dernière » — et il fallait jusqu'ici
+              dérouler les pages jusqu'à tomber sur la bonne date.
+        */
+        $donnees = $this->table->handleRelated(
+            '/api/activites',
+            $request->query->all(),
+            $this->bornesDePeriode($request, 'createdAt'),
+            self::FILTRES,
+            self::TRIS
+        );
 
         return $this->render('activite/index.html.twig', $donnees + [
             'types' => self::TYPES,

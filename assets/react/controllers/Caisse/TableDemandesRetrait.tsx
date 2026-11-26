@@ -2,7 +2,7 @@ import * as React from 'react'
 import { ColumnDef } from '@tanstack/react-table'
 import { ServerDataTable } from '../../components/server/server-data-table'
 import { entetesDepuis } from '../../components/server/server-data-table-column-header'
-import { dateHeure, Etat, MenuActions, montant, texte } from '../../components/cellules'
+import { CelluleJustificatif, dateHeure, Etat, MenuActions, montant, texte } from '../../components/cellules'
 import { ServerMeta, ServerTableFilter, SortMeta } from '../../hooks/useServerTable'
 import { DemandeRetrait } from '../../models/gestion.model'
 
@@ -16,6 +16,8 @@ import { DemandeRetrait } from '../../models/gestion.model'
 */
 
 type Ligne = DemandeRetrait & {
+    /* Nulle quand la demande n'a pas de pièce : la colonne le dit, plutôt qu'un lien qui répondrait 404 */
+    urlJustificatif: string | null
     urlTraitement: string
     urlEdit: string
     urlAnnulation: string
@@ -125,6 +127,12 @@ export default function TableDemandesRetrait({ items, meta, queryParams, sortMet
                     </div>
                 )
                 : <span className="text-muted-foreground">—</span>,
+        },
+        {
+            id: 'justificatif',
+            header: 'Justificatif',
+            /* En lecture seule : une pièce se joint à la création ou à la correction, pas depuis une liste. */
+            cell: ({ row }) => <CelluleJustificatif url={row.original.urlJustificatif} piece={row.original.pieceJointe} />,
         },
         {
             id: 'actions',

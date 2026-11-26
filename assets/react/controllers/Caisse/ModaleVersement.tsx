@@ -138,7 +138,13 @@ export default function ModaleVersement({ ligne, part, jeton, onFermer }: Props)
                     </DialogDescription>
                 </DialogHeader>
 
-                <form method="post" action={ligne.urlVersement} className="grid gap-4">
+                {/*
+                    - 'encType' À LA MAIN, et c'est le piège de ce fichier : ce formulaire est écrit
+                      en JSX, pas rendu par 'form_start()' — personne ne le pose à notre place. Sans
+                      lui, le champ fichier part comme un simple nom de fichier, le serveur ne voit
+                      aucun téléversement, et l'écran annonce pourtant un versement réussi.
+                */}
+                <form method="post" action={ligne.urlVersement} encType="multipart/form-data" className="grid gap-4">
                     {/* 'defaultValue' et non 'value' : le contrôleur CSRF sans état remplace le contenu du champ au moment du 'submit', et un champ contrôlé par React reverrouille la propriété derrière lui. */}
                     <input type="hidden" name="_csrf_token" data-controller="csrf-protection" defaultValue={jeton} />
 
@@ -237,6 +243,35 @@ export default function ModaleVersement({ ligne, part, jeton, onFermer }: Props)
                             </span>
                         </div>
                     )}
+
+                    {/*
+                        - LE REÇU SIGNÉ, PHOTOGRAPHIÉ SUR-LE-CHAMP. C'est ici que la pièce a le plus
+                          de sens : l'opérateur a le planteur, le papier et le téléphone en main au
+                          même instant, et c'est la seule occasion — un versement ne se justifie pas
+                          après coup, et aucun écran ne permet d'y revenir.
+
+                        - UN SEUL CHAMP, là où le formulaire complet en a trois. Le numéro de pièce
+                          comptable est une notion de classeur que personne n'a au guichet, et
+                          l'intitulé se remplace par le nom du fichier. Deux champs de plus sur une
+                          modale qu'on remplit debout, c'est deux champs qu'on saute.
+
+                        - 'accept' NE GARDE PERSONNE : il range le sélecteur de fichiers du
+                          téléphone, où tout faire défiler est pénible. Le serveur revérifie, et
+                          'capture' absent est volontaire — on photographie, ou on reprend un scan
+                          déjà pris.
+                    */}
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="justificatif">Justificatif (facultatif)</Label>
+                        <Input
+                            id="justificatif"
+                            name="justificatif"
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,.webp"
+                        />
+                        <span className="text-xs text-muted-foreground">
+                            Le reçu signé, photographié. PDF ou image, 5 Mo au plus.
+                        </span>
+                    </div>
 
                     {refus && <p className="text-xs text-destructive">{refus}</p>}
 

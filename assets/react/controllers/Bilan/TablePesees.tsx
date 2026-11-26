@@ -190,7 +190,7 @@ export default function TablePesees({ items, meta, queryParams, sortMeta, payabl
                     {/* Ce qui a quitté la caisse sans réponse : sans cette ligne, on croit pouvoir réengager la totalité */}
                     {(row.original.montantenvol ?? 0) > 0 && (
                         <div className="text-xs text-muted-foreground">
-                            {nombre(row.original.montantenvol, 'F')} en vol
+                            {nombre(row.original.montantenvol, 'F')} en cours de transfert
                         </div>
                     )}
                 </div>

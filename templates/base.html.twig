@@ -148,6 +148,18 @@
                                 <span class="sb-text">Trésorerie</span>
                             </a>
                         {% endif %}
+                        {#
+                            - LES RELEVÉS, en dernier, parce qu'ils ne se consultent pas : ils se
+                              TIRENT. Un bilan répond à « montre-moi », un relevé à « donne-moi un
+                              document à remettre » — et c'est pour ça qu'ils ont leur écran plutôt
+                              qu'un troisième bouton sur les bilans, où deux exports existent déjà.
+                        #}
+                        {% if is_granted('PAIEMENT_VOIR') %}
+                            <a href="{{ path('releve.index') }}" class="nav-link {{ app.current_route starts with 'releve.' ? 'active' : '' }}" data-nav title="Relevés — documents à remettre">
+                                <svg class="nav-icon" aria-hidden="true"><use href="{{ asset('sprite.svg') }}#journal"></use></svg>
+                                <span class="sb-text">Relevés</span>
+                            </a>
+                        {% endif %}
                     </div>
 
                     {#

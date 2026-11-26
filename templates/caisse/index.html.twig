@@ -114,9 +114,9 @@
         <twig:Card:Header>
             <twig:Card:Title>Caisse de chaque pont bascule</twig:Card:Title>
             <twig:Card:Description>
-                C'est d'ici qu'on dote un poste : ouvrir sa fiche, et lui attribuer des espèces ou du
-                flotte pris sur le solde de l'entreprise. L'argent se déplace, il ne se crée pas — ce
-                qu'un poste reçoit, l'entreprise le perd, et le grand livre porte les deux écritures.
+                C'est d'ici qu'on dote un poste : lui attribuer des espèces ou du flotte pris sur le
+                solde de l'entreprise. L'argent se déplace, il ne se crée pas — ce qu'un poste
+                reçoit, l'entreprise le perd, et le grand livre porte les deux écritures.
             </twig:Card:Description>
         </twig:Card:Header>
         <twig:Card:Content class="p-0">
@@ -149,9 +149,10 @@
                                 </twig:Table:Cell>
                                 <twig:Table:Cell class="text-right">
                                     {# Doter sort de l'argent : le geste mérite un bouton, pas un mot souligné au bout d'une ligne de soldes #}
+                                    {# Le poste part dans l'URL pour arriver déjà choisi : c'est la ligne qu'on vient de lire qui désigne le poste à doter #}
                                     <twig:Button
                                         as="a"
-                                        href="{{ path('site.show', { id: ligne.siteId }) }}"
+                                        href="{{ dotable ? path('caisse.dotation', { site: ligne.siteId }) : path('site.show', { id: ligne.siteId }) }}"
                                         variant="{{ dotable ? 'default' : 'outline' }}"
                                         size="sm"
                                     >

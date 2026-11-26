@@ -34,7 +34,7 @@
               que la file ne le laisse croire. L'argent est parti, aucune pesée ne le compte versé.
         #}
         {{ include('tableau_de_bord/_kpi.html.twig', {
-            titre: 'En vol', valeur: totaux.enVol|default(0), unite: 'F',
+            titre: 'Transfert en cours', valeur: totaux.enVol|default(0), unite: 'F',
             detail: 'sorti, pas encore confirmé', icone: 'lucide:send'
         }) }}
         {{ include('tableau_de_bord/_kpi.html.twig', {

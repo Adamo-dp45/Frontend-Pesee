@@ -1,0 +1,159 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Versement {{ versement.reference }}{% endblock %}
+
+{% set piece = versement.pieceJointe|default(null) %}
+{% set deuxParts = (versement.montantproduit|default(0)) > 0 and (versement.montanttransport|default(0)) > 0 %}
+
+{% block body %}
+    <div class="max-w-4xl">
+        <div class="mb-6">
+            <a href="{{ path('bilan.versements') }}" class="text-sm text-muted-foreground underline-offset-4 hover:underline">
+                ← Retour aux versements
+            </a>
+            <div class="flex flex-wrap items-center gap-3 mt-2">
+                <h1 class="text-2xl font-semibold tracking-tight font-mono">{{ versement.reference }}</h1>
+                {{ include('partials/_etat.html.twig', { statut: versement.statut }) }}
+            </div>
+            <p class="text-sm text-muted-foreground mt-1">
+                {{ versement.fournisseur.nomComplet|default('planteur inconnu') }}
+                · {{ versement.site.libellesite|default('—') }}
+                · engagé le {{ versement.createdAt|date('d/m/Y à H:i') }}
+            </p>
+        </div>
+
+        {#
+            - CE QUE LA PASSERELLE A RÉPONDU, en tête et non dans un coin de fiche : c'est la seule
+              chose qu'on vient lire sur un versement échoué, et la chercher dans un tableau de
+              champs fait perdre le planteur qui attend au guichet.
+        #}
+        {% if versement.messageErreur|default(null) %}
+            <twig:Alert variant="destructive" class="mb-4">
+                <twig:ux:icon name="lucide:circle-alert" class="size-4" />
+                <twig:Alert:Title>Ce versement a échoué</twig:Alert:Title>
+                <twig:Alert:Description>{{ versement.messageErreur }}</twig:Alert:Description>
+            </twig:Alert>
+        {% elseif versement.statut == 'ENVOYE' or versement.statut == 'EN_ATTENTE' %}
+            {#
+                - UN VERSEMENT EN VOL A DÉJÀ QUITTÉ LA CAISSE. Le taire ferait croire que l'argent
+                  est encore disponible, alors qu'il est sorti sans être confirmé.
+            #}
+            <twig:Alert class="mb-4">
+                <twig:ux:icon name="lucide:clock" class="size-4" />
+                <twig:Alert:Title>Transfert en cours</twig:Alert:Title>
+                <twig:Alert:Description>
+                    L'argent a déjà quitté la caisse du poste, et la passerelle n'a pas encore
+                    répondu. La somme reste immobilisée jusque-là.
+                </twig:Alert:Description>
+            </twig:Alert>
+        {% endif %}
+
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-6">
+            {#
+                - LE TOTAL ET SA VENTILATION. Depuis qu'on règle la récolte et le transport
+                  séparément, un montant seul ne dit plus ce que ce versement a payé — et c'est
+                  exactement la question du planteur revenu le lendemain.
+            #}
+            {{ include('tableau_de_bord/_kpi.html.twig', {
+                titre: 'Montant versé', valeur: versement.montant|default(0), unite: 'F',
+                detail: deuxParts
+                    ? 'récolte ' ~ (versement.montantproduit)|number_format(0, ',', ' ') ~ ' F · transport ' ~ (versement.montanttransport)|number_format(0, ',', ' ') ~ ' F'
+                    : ((versement.montantproduit|default(0)) > 0 ? 'récolte seule' : 'transport seul'),
+                icone: 'lucide:hand-coins'
+            }) }}
+            {{ include('tableau_de_bord/_kpi.html.twig', {
+                titre: 'Récolte', valeur: versement.montantproduit|default(0), unite: 'F',
+                detail: 'la part de la marchandise', icone: 'lucide:wheat'
+            }) }}
+            {{ include('tableau_de_bord/_kpi.html.twig', {
+                titre: 'Transport', valeur: versement.montanttransport|default(0), unite: 'F',
+                detail: 'la part de l\'acheminement', icone: 'lucide:truck'
+            }) }}
+        </div>
+
+        {#
+            - LE JUSTIFICATIF SE LIT, IL NE SE DÉPOSE PAS ICI. Une pièce se joint au moment du
+              versement, le reçu signé en main : rouvrir le dépôt sur cette fiche reviendrait à
+              permettre de justifier après coup un argent déjà sorti, et plus rien ne distinguerait
+              le document d'origine de celui qu'on aurait trouvé ensuite.
+            - LA CARTE RESTE QUAND IL N'Y EN A PAS, et elle dit pourquoi. La faire disparaître
+              laisserait croire qu'un versement n'en porte jamais.
+        #}
+        <twig:Card class="mb-6">
+            <twig:Card:Header>
+                <twig:Card:Title>Justificatif</twig:Card:Title>
+                <twig:Card:Description>
+                    Il se joint au moment du versement, et ne se remplace pas après coup.
+                </twig:Card:Description>
+            </twig:Card:Header>
+            <twig:Card:Content>
+                {{ include('partials/_justificatif.html.twig', {
+                    piece: piece, url: urlJustificatif,
+                    vide: 'Aucune pièce n\'a été jointe à ce versement.'
+                }) }}
+            </twig:Card:Content>
+        </twig:Card>
+
+        <div class="grid gap-4 lg:grid-cols-2 mb-6">
+            <twig:Card>
+                <twig:Card:Header>
+                    <twig:Card:Title>Le règlement</twig:Card:Title>
+                </twig:Card:Header>
+                <twig:Card:Content class="grid gap-3 sm:grid-cols-2">
+                    {{ include('partials/_donnee.html.twig', { libelle: 'Mode', valeur: versement.modeReglementLibelle|default(versement.modeReglement|default(null)) }) }}
+                    {{ include('partials/_donnee.html.twig', { libelle: 'État', valeur: versement.statutLibelle|default(versement.statut|default(null)) }) }}
+                    {# Nuls pour des espèces : des billets ne vont à aucun numéro #}
+                    {{ include('partials/_donnee.html.twig', { libelle: 'Numéro du destinataire', valeur: versement.numeroDestinataire|default(null) }) }}
+                    {{ include('partials/_donnee.html.twig', { libelle: 'Réseau', valeur: versement.reseau|default(null) }) }}
+                    {# C'est avec lui qu'on retrouve la ligne sur le relevé de banque #}
+                    {{ include('partials/_donnee.html.twig', { libelle: 'Numéro du chèque', valeur: versement.numeroCheque|default(null) }) }}
+                    {{ include('partials/_donnee.html.twig', {
+                        libelle: 'Confirmé le',
+                        valeur: versement.confirmeAt|default(null) ? versement.confirmeAt|date('d/m/Y à H:i') : null
+                    }) }}
+                </twig:Card:Content>
+            </twig:Card>
+
+            <twig:Card>
+                <twig:Card:Header>
+                    <twig:Card:Title>L'origine</twig:Card:Title>
+                </twig:Card:Header>
+                <twig:Card:Content class="grid gap-3 sm:grid-cols-2">
+                    {{ include('partials/_donnee.html.twig', { libelle: 'Planteur', valeur: versement.fournisseur.nomComplet|default(null) }) }}
+                    {{ include('partials/_donnee.html.twig', { libelle: 'Pont bascule', valeur: versement.site.libellesite|default(null) }) }}
+                    {#
+                        - PAS DE PESÉE N'EST UNE RÉPONSE, pas un trou : un retrait d'épargne emprunte
+                          le même chemin sans rien acheter. Un tiret laisserait croire à un versement
+                          orphelin.
+                    #}
+                    {{ include('partials/_donnee.html.twig', {
+                        libelle: 'Pesée',
+                        valeur: versement.operation.numticket|default(null) ?: (versement.operation|default(null) ? null : 'Retrait d\'épargne')
+                    }) }}
+                    {{ include('partials/_donnee.html.twig', { libelle: 'Engagé par', valeur: versement.initiePar.nomComplet|default(null) }) }}
+                    {{ include('partials/_donnee.html.twig', { libelle: 'Engagé le', valeur: versement.createdAt|date('d/m/Y à H:i') }) }}
+                    {#
+                        - LA RÉFÉRENCE CHEZ LA PASSERELLE, et non la nôtre : c'est celle qu'on lui
+                          donne quand un versement reste en vol et qu'il faut lui demander ce qu'il
+                          est devenu. Nulle pour des espèces ou un chèque.
+                    #}
+                    {{ include('partials/_donnee.html.twig', { libelle: 'Réf. passerelle', valeur: versement.gatewayTransactionId|default(null) }) }}
+                </twig:Card:Content>
+            </twig:Card>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+            {# Le reçu s'ouvre à part : on l'imprime, et le lecteur PDF remplacerait la fiche #}
+            <twig:Button as="a" href="{{ path('paiement.recu', { id: versement.id }) }}" target="_blank" rel="noopener" variant="outline">
+                <twig:ux:icon name="lucide:printer" class="size-4" />
+                Reçu à imprimer
+            </twig:Button>
+            {% if versement.operation.id|default(null) and is_granted('OPERATION_VOIR') %}
+                <twig:Button as="a" href="{{ path('pesee.voir', { id: versement.operation.id }) }}" variant="outline">
+                    <twig:ux:icon name="lucide:weight" class="size-4" />
+                    Voir la pesée
+                </twig:Button>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}

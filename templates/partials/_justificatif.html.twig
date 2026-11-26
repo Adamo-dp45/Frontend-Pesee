@@ -1,0 +1,46 @@
+{#
+    - LE JUSTIFICATIF D'UNE LIGNE, EN LECTURE SEULE. C'est la règle partout : une pièce se joint au
+      moment du geste — le reçu signé en main, le bordereau tamponné — et jamais après coup. Un
+      écran qui rouvrirait le dépôt rendrait le document d'origine indiscernable de celui qu'on
+      aurait trouvé ensuite. La seule seconde chance est la CORRECTION d'une demande, qui a son
+      champ dans le formulaire.
+
+    - 'url' est composée par le contrôleur ('GestionController::urlJustificatif'), et elle est nulle
+      quand il n'y a pas de pièce. Un lien direct vers l'API n'aurait pas marché : il arriverait
+      sans jeton.
+
+    - LE BLOC RESTE QUAND IL N'Y A RIEN, et il le dit. Le faire disparaître laisserait croire que
+      cette sorte de ligne n'en porte jamais.
+
+    - NOUVEL ONGLET : pris dans l'onglet courant, le lecteur PDF remplace l'écran, et revenir en
+      arrière le recharge — avec, sur un écran de décision, le formulaire vidé.
+
+    Paramètres : 'piece' (la pièce publiée par la ligne, ou null) et 'url'.
+#}
+{% if piece is defined and piece and url %}
+    <div class="flex flex-wrap items-center gap-4">
+        <div class="shrink-0 rounded-lg bg-muted p-3">
+            <twig:ux:icon
+                name="{{ (piece.typeMime|default('')) starts with 'image/' ? 'lucide:image' : 'lucide:file-text' }}"
+                class="size-6 text-muted-foreground"
+            />
+        </div>
+        <div class="min-w-0 grow">
+            <p class="truncate text-sm font-medium">
+                {{ piece.libelle|default(null) ?: piece.nomOrigine|default('Document') }}
+            </p>
+            <p class="mt-0.5 text-xs text-muted-foreground">
+                {{ piece.nomOrigine|default('—') }}
+                {# Les kilo-octets suffisent : personne ne décide rien à l'octet près, et « 412 Ko » se lit d'un coup d'œil #}
+                · {{ ((piece.taille|default(0)) / 1024)|round|number_format(0, ',', ' ') }} Ko
+                {% if piece.reference|default(null) %} · pièce {{ piece.reference }}{% endif %}
+            </p>
+        </div>
+        <twig:Button as="a" href="{{ url }}" target="_blank" rel="noopener" variant="outline">
+            <twig:ux:icon name="lucide:eye" class="size-4" />
+            Ouvrir
+        </twig:Button>
+    </div>
+{% else %}
+    <p class="text-sm text-muted-foreground">{{ vide|default('Aucune pièce n\'a été jointe.') }}</p>
+{% endif %}

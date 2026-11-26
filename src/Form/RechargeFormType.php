@@ -2,6 +2,7 @@
 
 namespace App\Form;
 
+use App\Form\Champ\Justificatif;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
@@ -49,6 +50,13 @@ class RechargeFormType extends AbstractType
                 'constraints' => [new Length(max: 500)],
             ])
         ;
+
+        /*
+            - LE BORDEREAU DE LA BANQUE, ou le reçu du dépôt. C'est la seule pièce qui dit d'où
+              vient cet argent : une recharge n'a pas de contrepartie dans le système, elle vient
+              de l'extérieur, et le motif seul est une affirmation que rien n'appuie.
+        */
+        Justificatif::ajouter($builder, 'Le bordereau de versement, le reçu du dépôt — ce qui prouve d\'où vient cet argent.');
     }
 
     public function configureOptions(OptionsResolver $resolver): void

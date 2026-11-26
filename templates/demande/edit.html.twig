@@ -23,5 +23,5 @@
         </twig:Alert>
     {% endif %}
 
-    {% include 'demande/_form.html.twig' with { button: 'Enregistrer' } %}
+    {% include 'demande/_form.html.twig' with { button: 'Enregistrer', piece: demande.pieceJointe|default(null), urlPiece: urlJustificatif|default(null) } %}
 {% endblock %}

@@ -3,7 +3,7 @@ import { ColumnDef } from '@tanstack/react-table'
 import { Badge } from '@/assets/components/ui/badge'
 import { ServerDataTable } from '../../components/server/server-data-table'
 import { entetesDepuis } from '../../components/server/server-data-table-column-header'
-import { dateHeure, Etat, MenuActions, montant, texte } from '../../components/cellules'
+import { CelluleJustificatif, dateHeure, Etat, MenuActions, montant, texte } from '../../components/cellules'
 import { ServerMeta, ServerTableFilter, SortMeta } from '../../hooks/useServerTable'
 import { Paiement } from '../../models/gestion.model'
 
@@ -19,7 +19,13 @@ import { Paiement } from '../../models/gestion.model'
       échec donne lieu à un remboursement automatique.
 */
 
-type Ligne = Paiement & { urlPesee: string | null; urlRecu: string }
+type Ligne = Paiement & {
+    urlVersement: string
+    urlPesee: string | null
+    urlRecu: string
+    /* Nulle quand la ligne n'a pas de pièce : la colonne le dit, plutôt que d'offrir un lien qui répondrait 404 */
+    urlJustificatif: string | null
+}
 
 interface Props {
     items: Ligne[]
@@ -123,12 +129,32 @@ export default function TablePaiements({ items, meta, queryParams, sortMeta, sit
             ),
         },
         {
+            id: 'justificatif',
+            header: 'Justificatif',
+            /*
+                - ON LE LIT D'ICI, ON NE LE DÉPOSE PAS. Une pièce de versement se joint au guichet,
+                  le reçu signé en main, et nulle part ailleurs : rouvrir le dépôt sur une liste
+                  reviendrait à justifier après coup un argent déjà sorti, et plus rien ne
+                  distinguerait le document d'origine de celui qu'on aurait trouvé ensuite.
+
+                - UNE COLONNE ET NON UNE ENTRÉE DE MENU : la question qu'on pose à cette liste est
+                  « lesquels n'en ont pas ». Cachée sous « ⋯ », il aurait fallu ouvrir chaque ligne
+                  pour y répondre.
+
+                - DANS UN NOUVEL ONGLET, comme le reçu : pris dans l'onglet courant, le lecteur PDF
+                  remplace la liste, et revenir en arrière la rouvre sans ses filtres ni sa page.
+            */
+            cell: ({ row }) => <CelluleJustificatif url={row.original.urlJustificatif} piece={row.original.pieceJointe} />,
+        },
+        {
             id: 'actions',
             header: '',
             meta: { aDroite: true },
             cell: ({ row }) => (
                 <MenuActions
                     liens={[
+                        /* La fiche porte le détail d'un versement, dont son justificatif : une liste sert à trouver une ligne, pas à consulter un dossier. */
+                        { libelle: 'Voir le versement', href: row.original.urlVersement },
                         /* Le reçu est ce que le planteur emporte : il porte la référence, qui identifie
                            l'opération auprès de la passerelle. Il s'ouvre À PART, parce qu'on l'imprime :
                            pris dans l'onglet courant, le lecteur PDF remplace la liste, et revenir en

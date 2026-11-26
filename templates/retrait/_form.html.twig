@@ -13,6 +13,28 @@
                 {% endif %}
                 {{ form_row(form.montantDemande) }}
                 {{ form_row(form.motif) }}
+                {# Le justificatif, facultatif. Rendu aussi sur la modification : c'est la seule seconde chance si le papier arrive plus tard. #}
+                {#
+                    - CE QUI EST DÉJÀ LÀ, avant le champ qui le remplacerait. Un nouveau dépôt
+                      ÉCRASE le précédent sans rien demander : montrer la pièce en place évite de
+                      la perdre en croyant en ajouter une seconde.
+                    - Absent de l'écran de création, où la variable n'est pas passée.
+                #}
+                {% if piece|default(null) and urlPiece|default(null) %}
+                    <div class="rounded-md border border-border px-3 py-2.5">
+                        <p class="mb-2 text-xs text-muted-foreground">
+                            Une pièce est déjà jointe. En choisir une autre la remplacera.
+                        </p>
+                        {{ include('partials/_justificatif.html.twig', { piece: piece, url: urlPiece }) }}
+                    </div>
+                {% endif %}
+                <div class="grid gap-4 border-t border-border pt-4">
+                    {{ form_row(form.justificatif) }}
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        {{ form_row(form.justificatifReference) }}
+                        {{ form_row(form.justificatifLibelle) }}
+                    </div>
+                </div>
             </div>
 
             <div class="mt-6 flex items-center justify-end gap-3 border-t border-border pt-4">

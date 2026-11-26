@@ -26,7 +26,10 @@ final class SynchronisationController extends GestionController
     /* Liste blanche des tris : un tri hors de celle de l'API la ferait répondre en erreur, ou pire, l'ignorerait en laissant croire au classement demandé. */
     private const TRIS = ['createdAt'];
 
-    /* 'clé du formulaire' => 'filtre de l'API'. */
+    /*
+        - 'clé du formulaire' => 'filtre de l'API'. La période n'y figure pas : elle ne se relaie
+          pas, elle se TRADUIT en deux bornes sur 'createdAt' — voir 'bornesDePeriode()'.
+    */
     private const FILTRES = ['site' => 'site'];
 
     public function __construct(
@@ -40,7 +43,19 @@ final class SynchronisationController extends GestionController
     #[IsGranted('SYNCHRONISATIONLOT_VOIR')] // L'opérateur ne l'a pas : le journal des postes est un écran de supervision
     public function index(Request $request): Response
     {
-        $donnees = $this->table->handleIndex('/api/synchronisation_lots', $request->query->all(), self::FILTRES, self::TRIS);
+        /*
+            - LA PÉRIODE EST UNE BORNE D'API, pas un filtre relayé : elle passe donc par les filtres
+              FIXES, fusionnés après la liste blanche. C'est le filtre qui manquait le plus ici —
+              un poste envoie plusieurs lots par jour, et « qu'est-ce qui s'est passé mardi » se
+              cherchait en déroulant les pages.
+        */
+        $donnees = $this->table->handleRelated(
+            '/api/synchronisation_lots',
+            $request->query->all(),
+            $this->bornesDePeriode($request, 'createdAt'),
+            self::FILTRES,
+            self::TRIS
+        );
 
         return $this->render('synchronisation/index.html.twig', $donnees + [
             'sites' => $this->options($this->api->all('/api/sites'), 'libellesite'),

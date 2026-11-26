@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Domain\Helper\ApiHelper;
 use App\Domain\Helper\ApiExceptionHandlerHelper;
 use App\Domain\Helper\TableHelper;
+use App\Domain\Service\PieceJointeService;
 use App\Form\DemandeSoldeFormType;
 use App\Form\TraiterDemandeFormType;
 use App\Security\Exception\ApiException;
@@ -34,7 +35,8 @@ final class DemandeSoldeController extends GestionController
     public function __construct(
         private readonly ApiHelper $api,
         private readonly TableHelper $table,
-        private readonly ApiExceptionHandlerHelper $apiExceptionHandler
+        private readonly ApiExceptionHandlerHelper $apiExceptionHandler,
+        private readonly PieceJointeService $pieces
     )
     {
     }
@@ -56,6 +58,8 @@ final class DemandeSoldeController extends GestionController
             $enAttente = ($demande['statut'] ?? '') === 'EN_ATTENTE';
 
             return $demande + [
+                /* Le bordereau qui motive la demande, en lecture seule : il se joint à la création ou à la correction. */
+                'urlJustificatif' => $this->urlJustificatif($demande),
                 'urlTraitement' => $this->generateUrl('demande.traiter', ['id' => $demande['id']]),
                 'urlEdit' => $this->generateUrl('demande.edit', ['id' => $demande['id']]),
                 'urlAnnulation' => $this->generateUrl('demande.annuler', ['id' => $demande['id']]),
@@ -86,7 +90,7 @@ final class DemandeSoldeController extends GestionController
             $saisie = $form->getData();
 
             try {
-                $this->api->post('/api/demande_soldes', [
+                $demande = $this->api->post('/api/demande_soldes', [
                     'site' => '/api/sites/' . $saisie['site'], // Relation en IRI
                     'montantDemande' => $saisie['montantDemande'],
                     /* La caisse était collectée par le formulaire et jamais postée : toute demande
@@ -95,7 +99,13 @@ final class DemandeSoldeController extends GestionController
                     'motif' => $saisie['motif'],
                 ]);
 
-                $this->addFlash('success', 'Demande envoyée à votre administrateur.');
+                /* La pièce se pose sur la DEMANDE, pas sur les écritures de caisse : c'est elle qui motive la décision, et elle existe avant elles. */
+                $echec = $this->pieces->joindre($form, 'DEMANDE_SOLDE', (int) ($demande['id'] ?? 0));
+
+                $this->addFlash(
+                    $echec === null ? 'success' : 'warning',
+                    $this->pieces->message('Demande envoyée à votre administrateur.', $echec)
+                );
 
                 return $this->redirectToRoute('demande.index');
             } catch(ApiException $e) {
@@ -132,7 +142,13 @@ final class DemandeSoldeController extends GestionController
             try {
                 $this->api->patch('/api/demande_soldes/' . $id, $form->getData());
 
-                $this->addFlash('success', 'Demande corrigée.');
+                /* La correction est aussi la SECONDE CHANCE pour la pièce : le papier arrive parfois après la demande, et un nouveau dépôt remplace le précédent. */
+                $echec = $this->pieces->joindre($form, 'DEMANDE_SOLDE', $id);
+
+                $this->addFlash(
+                    $echec === null ? 'success' : 'warning',
+                    $this->pieces->message('Demande corrigée.', $echec)
+                );
 
                 return $this->redirectToRoute('demande.index');
             } catch(ApiException $e) {
@@ -144,6 +160,8 @@ final class DemandeSoldeController extends GestionController
 
         return $this->render('demande/edit.html.twig', [
             'demande' => $demande,
+            /* La pièce déjà jointe, montrée au-dessus du champ qui la remplacerait : un nouveau dépôt écrase le précédent sans rien demander. */
+            'urlJustificatif' => $this->urlJustificatif($demande),
             'form' => $form,
         ], new Response(status: $form->isSubmitted() && !$form->isValid() ? self::EN_ERREUR : Response::HTTP_OK));
     }
@@ -217,6 +235,8 @@ final class DemandeSoldeController extends GestionController
 
         return $this->render('demande/traiter.html.twig', [
             'demande' => $demande,
+            /* Le papier sur lequel on tranche. En lecture seule : celui qui décide ne dépose pas la pièce de celui qui demande. */
+            'urlJustificatif' => $this->urlJustificatif($demande),
             'entreprise' => $this->api->item('/api/me/entreprise'),
             'form' => $form,
         ], new Response(status: $form->isSubmitted() && !$form->isValid() ? self::EN_ERREUR : Response::HTTP_OK));

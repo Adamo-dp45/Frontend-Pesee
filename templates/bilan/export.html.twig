@@ -1,25 +1,51 @@
 {#
-    - Gabarit des TROIS états imprimés : pesées, versements, caisses. Rendu par Dompdf, qui ne
+    - Gabarit des TROIS états imprimés : pesées, versements, grand livre. Rendu par Dompdf, qui ne
       comprend ni Tailwind ni CSS moderne : styles en ligne.
-    - Il ne sait rien du domaine. Les colonnes, les valeurs et le pied lui arrivent tout faits de
-      'Etat' — un quatrième état n'aura pas de gabarit à écrire.
+
+    - Il ne sait rien du domaine. Les colonnes, les sections, les lignes de détail et les totaux lui
+      arrivent tout faits d'`Etat` et d'`Impression` — un quatrième état n'aura pas de gabarit à
+      écrire.
+
+    - IL NE CONNAÎT QU'UNE FORME : des SECTIONS. Un état qui ne groupe pas en a une seule, sans
+      titre. Deux chemins de rendu — l'un groupé, l'autre non — auraient fini par diverger sur le
+      détail ou sur le total.
+
+    - PAS DE BANDEAU SOMBRE, pas de lignes alternées : les mêmes raisons que sur les relevés. Un
+      filet sous l'en-tête, un autre au-dessus d'un total, et c'est tout ce qui sépare.
 #}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="utf-8">
     <style>
-        @page { margin: 14mm 10mm; }
+        @page { margin: 12mm 10mm; }
         body { font-family: 'DejaVu Sans', sans-serif; font-size: 8pt; color: #1a1a1a; }
-        h1 { font-size: 14pt; margin: 0 0 2mm; }
-        .sous-titre { font-size: 9pt; color: #555; margin: 0 0 5mm; }
-        table { width: 100%; border-collapse: collapse; }
-        th { background: #1e3a5f; color: #fff; padding: 2mm 1.5mm; text-align: left; font-size: 7.5pt; }
-        td { padding: 1.5mm; border-bottom: 0.2mm solid #e3e3e3; font-size: 7.5pt; }
-        tr:nth-child(even) td { background: #f7f7f7; }
-        .nombre { text-align: right; }
-        .totaux { margin-top: 5mm; font-size: 9pt; }
-        .totaux td { border: none; padding: 1mm 3mm 1mm 0; }
+        h1 { font-size: 14pt; margin: 0 0 1mm; }
+        .sous-titre { font-size: 8.5pt; color: #555; margin: 0 0 4mm; }
+        .filet { border-bottom: 0.2mm solid #d8d8d8; margin-bottom: 5mm; }
+
+        h2 { font-size: 9.5pt; margin: 0 0 2mm; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 6mm; }
+        th {
+            padding: 0 1.5mm 1.5mm; text-align: left; font-size: 7.5pt;
+            font-weight: normal; color: #666; border-bottom: 0.2mm solid #d8d8d8;
+        }
+        td { padding: 1.4mm 1.5mm; font-size: 7.5pt; }
+        /* 'nowrap' : sans lui « 7 200 000 F » se coupe en deux dès que les colonnes se serrent, et la ligne double de hauteur */
+        .nombre { text-align: right; white-space: nowrap; }
+
+        /* La ligne de détail : collée sous la sienne, en petit et en gris. On la lit en s'arrêtant, pas en balayant. */
+        tr.detail td { padding: 0 1.5mm 1.8mm; font-size: 6.8pt; color: #777; }
+        tr.ligne td { padding-bottom: 0.4mm; }
+        tr.separee td { border-bottom: 0.2mm solid #ededed; }
+
+        tr.report td { color: #666; border-bottom: 0.2mm solid #d8d8d8; }
+        tr.total td { border-top: 0.2mm solid #d8d8d8; padding-top: 2mm; font-weight: bold; }
+        tr.total td.libelle { font-weight: normal; color: #666; }
+
+        .vide { color: #777; font-style: italic; font-size: 8pt; }
+        .totaux { margin-top: 4mm; font-size: 8.5pt; }
+        .totaux td { border: none; padding: 1mm 4mm 1mm 0; white-space: nowrap; }
         .totaux .valeur { font-weight: bold; }
     </style>
 </head>
@@ -30,41 +56,98 @@
         — {{ nbLignes|number_format(0, ',', ' ') }} ligne(s)
         — édité le {{ 'now'|date('d/m/Y à H:i') }}
     </p>
+    <div class="filet"></div>
 
-    <table>
-        <thead>
-            <tr>
-                {% for libelle in colonnes %}
-                    <th>{{ libelle }}</th>
-                {% endfor %}
-            </tr>
-        </thead>
-        <tbody>
-            {% for ligne in lignes %}
+    {% if sections is empty %}
+        <p class="vide">Aucune ligne sur la période.</p>
+    {% endif %}
+
+    {% for section in sections %}
+        {% if section.titre %}<h2>{{ section.titre }}</h2>{% endif %}
+
+        <table>
+            <thead>
                 <tr>
-                    {% for colonne, valeur in ligne %}
-                        {% set estNombre = colonne in numeriques %}
-                        <td class="{{ estNombre ? 'nombre' }}">
-                            {{ estNombre ? (valeur ?? 0)|number_format(0, ',', ' ') : (valeur ?? '—') }}
-                        </td>
+                    {% for cle, libelle in colonnes %}
+                        <th class="{{ cle in numeriques ? 'nombre' }}">{{ libelle }}</th>
                     {% endfor %}
                 </tr>
-            {% else %}
-                <tr>
-                    <td colspan="{{ colonnes|length }}">Aucune ligne sur la période</td>
-                </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                {#
+                    - LE REPORT D'OUVERTURE : le solde d'où part la section. Sans lui, la première
+                      ligne tombe d'un chiffre que rien n'explique et l'addition ne se refait plus
+                      depuis le haut.
+                #}
+                {% if section.report %}
+                    <tr class="report">
+                        <td colspan="{{ section.report.saut }}">{{ section.report.libelle }}</td>
+                        {% for cle in colonnes|keys|slice(section.report.saut) %}
+                            <td class="{{ cle in numeriques ? 'nombre' }}">{{ section.report.valeurs[cle]|default('') }}</td>
+                        {% endfor %}
+                    </tr>
+                {% endif %}
 
-    {# Le pied arrive déjà mis en forme : c'est l'état qui sait ce qui s'additionne et ce qui ne s'additionne pas. #}
+                {% for ligne in section.lignes %}
+                    {# Une ligne sans détail porte elle-même le filet : sinon la séparation tombe au milieu de sa propre description #}
+                    <tr class="{{ ligne.detail ? 'ligne' : 'separee' }}">
+                        {% for cle, libelle in colonnes %}
+                            {% set estNombre = cle in numeriques %}
+                            {#
+                                - L'UNITÉ DANS LA CASE, et pas seulement dans l'en-tête : alignés à
+                                  droite, « 18 000 » et « 7 200 000 » se ressemblent trop pour qu'on
+                                  devine lequel est un poids, et remonter à l'en-tête demande de
+                                  recompter les colonnes à chaque ligne.
+                                - UNE CASE NULLE RESTE VIDE même sur une colonne numérique : dans un
+                                  grand livre, une entrée vide dit « cette écriture est une sortie »,
+                                  là où « 0 F » dirait « on a fait entrer zéro franc ».
+                            #}
+                            <td class="{{ estNombre ? 'nombre' }}">
+                                {%- if ligne.cases[cle] is null -%}
+                                    {{ estNombre ? '' : '—' }}
+                                {%- elseif estNombre -%}
+                                    {{ ligne.cases[cle]|number_format(0, ',', ' ') }}{{ unites[cle] is defined ? ' ' ~ unites[cle] : '' }}
+                                {%- else -%}
+                                    {{ ligne.cases[cle] }}
+                                {%- endif -%}
+                            </td>
+                        {% endfor %}
+                    </tr>
+                    {% if ligne.detail %}
+                        <tr class="detail separee">
+                            <td colspan="{{ colonnes|length }}">{{ ligne.detail }}</td>
+                        </tr>
+                    {% endif %}
+                {% endfor %}
+
+                {% set ligneTotal = section.total ?? (sections|length == 1 ? total : null) %}
+                {% if ligneTotal %}
+                    <tr class="total">
+                        {# 'saut' est calculé côté PHP : Twig ne sait pas garder une variable au travers d'une boucle #}
+                        <td class="libelle" colspan="{{ ligneTotal.saut }}">{{ ligneTotal.libelle }}</td>
+                        {# Chaque total tombe sous SA colonne : sinon il faut les compter à l'œil pour savoir ce qu'il additionne #}
+                        {% for cle in colonnes|keys|slice(ligneTotal.saut) %}
+                            <td class="{{ cle in numeriques ? 'nombre' }}">{{ ligneTotal.valeurs[cle]|default('') }}</td>
+                        {% endfor %}
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    {% endfor %}
+
+    {#
+        - LE PIED DU DOCUMENT : ce qui ne tombe sous aucune colonne. Il arrive déjà mis en forme —
+          c'est l'état qui sait ce qui s'additionne et ce qui ne s'additionne pas.
+    #}
     <table class="totaux">
-        {% for total in totaux %}
-            <tr>
-                <td>{{ total.libelle }}</td>
-                <td class="valeur">{{ total.valeur }}</td>
-            </tr>
-        {% endfor %}
+        <tr>
+            {% for t in totaux %}
+                <td>{{ t.libelle }}</td>
+                <td class="valeur">{{ t.valeur }}</td>
+            {% endfor %}
+        </tr>
     </table>
+    {# L'unité dite une fois en toutes lettres : les cases portent « F », et ce document peut sortir de l'entreprise #}
+    <p style="margin-top: 3mm; font-size: 7pt; color: #777;">Montants en francs CFA.</p>
 </body>
 </html>

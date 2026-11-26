@@ -95,7 +95,8 @@ export default function ModaleVersementLot({ lot, part, url, jeton, onFermer }: 
                     </DialogDescription>
                 </DialogHeader>
 
-                <form method="post" action={url} className="grid gap-4">
+                {/* 'encType' à la main : ce formulaire est écrit en JSX, pas rendu par 'form_start()', et personne ne le pose à notre place — sans lui le fichier part comme un simple nom, et l'écran annonce un versement réussi sans pièce. */}
+                <form method="post" action={url} encType="multipart/form-data" className="grid gap-4">
                     {/* 'defaultValue' et non 'value' : le contrôleur CSRF sans état remplace le contenu du champ au moment du 'submit', et un champ contrôlé par React reverrouille la propriété derrière lui. */}
                     <input type="hidden" name="_csrf_token" data-controller="csrf-protection" defaultValue={jeton} />
                     <input type="hidden" name="part" value={part} />
@@ -143,6 +144,29 @@ export default function ModaleVersementLot({ lot, part, url, jeton, onFermer }: 
                             <Input id="numeroChequeLot" name="numeroCheque" value={cheque} onChange={e => setCheque(e.target.value)} />
                         </div>
                     )}
+
+                    {/*
+                        - UNE DÉCHARGE POUR LE LOT ENTIER : le planteur signe un seul papier pour
+                          ses trois tickets, et c'est tout l'intérêt du geste groupé.
+
+                        - MAIS ELLE SE POSE SUR CHAQUE LIGNE. Le modèle tient une pièce par ligne
+                          d'argent, sans exception — c'est ce qui permet de dire d'une ligne qu'elle
+                          est justifiée sans remonter à un lot. Le contrôleur dépose donc le même
+                          document autant de fois qu'il y a de versements écrits ; l'accrocher au
+                          premier seulement ferait paraître les autres injustifiés.
+                    */}
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="justificatifLot">Justificatif (facultatif)</Label>
+                        <Input
+                            id="justificatifLot"
+                            name="justificatif"
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,.webp"
+                        />
+                        <span className="text-xs text-muted-foreground">
+                            La décharge signée pour ces {lot.operationIds.length} pesées. Elle sera jointe à chacune.
+                        </span>
+                    </div>
 
                     {refus && <p className="text-xs text-destructive">{refus}</p>}
 

@@ -96,6 +96,56 @@ export function Etat({ statut }: { statut: string | null | undefined }) {
       chaque action a besoin de contexte (le solde avant de doter, le motif avant de rejeter), et
       une page se partage, se recharge et fonctionne au clavier sans rien de plus.
 */
+/*
+    - LE JUSTIFICATIF D'UNE LIGNE, EN LECTURE SEULE, et c'est la règle de toutes les listes : une
+      pièce se joint au moment du geste — le reçu signé en main, le bordereau tamponné — et jamais
+      après coup. Rouvrir le dépôt depuis une liste rendrait le document d'origine indiscernable de
+      celui qu'on aurait trouvé ensuite.
+
+    - UNE CELLULE PARTAGÉE parce que cinq tables la rendent : les versements, le grand livre et les
+      trois demandes. Recopiée cinq fois, la troncature, l'infobulle et le tiret auraient divergé —
+      et c'est la ligne SANS pièce qui compte le plus ici, puisque la question qu'on pose à une
+      liste est « lesquelles n'en ont pas ».
+
+    - 'url' est composée par le CONTRÔLEUR, jamais ici : le routeur reste la seule source des
+      chemins, et elle est nulle quand il n'y a pas de pièce. Un lien mort ferait douter du
+      document plutôt que de son absence.
+
+    - NOUVEL ONGLET, comme le reçu : pris dans l'onglet courant, le lecteur PDF remplace la liste,
+      et revenir en arrière la rouvre sans ses filtres ni sa page.
+*/
+export function CelluleJustificatif({ url, piece }: {
+    url: string | null | undefined
+    piece: { libelle: string | null; nomOrigine: string | null } | null | undefined
+}) {
+    if (!url) {
+        return <span className="text-xs text-muted-foreground">—</span>
+    }
+
+    return (
+        <a
+            href={url}
+            target="_blank"
+            rel="noopener"
+            /*
+                - « VOIR », ET NON LE NOM DU FICHIER. Le nom ne sert à rien dans une colonne : on
+                  ne choisit pas entre deux documents, il n'y en a qu'un par ligne. Il forçait une
+                  troncature à 176 px sur des tables déjà larges, et « Grille_Primes_Apport… » ne
+                  disait pas mieux que « Voir » ce qu'on allait ouvrir.
+                - Il reste en INFOBULLE, avec le libellé quand il y en a un : qui veut savoir avant
+                  de cliquer le survole, et personne ne perd une colonne pour ça.
+                - La couleur du lien ('text-primary') le distingue d'un texte de cellule : une
+                  colonne où presque tout est un tiret doit montrer d'un coup d'œil les lignes qui
+                  portent quelque chose.
+            */
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            title={[piece?.libelle, piece?.nomOrigine].filter(Boolean).join(' — ') || undefined}
+        >
+            Voir
+        </a>
+    )
+}
+
 export function Lien({ href, children }: { href: string; children: React.ReactNode }) {
     return (
         <a href={href} className="text-sm font-medium underline-offset-4 hover:underline">

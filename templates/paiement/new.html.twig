@@ -201,6 +201,20 @@
                 <div data-si-mode="CHEQUE" class="grid gap-4">
                     {{ form_row(form.numeroCheque) }}
                 </div>
+                {#
+                    - LE JUSTIFICATIF, EN DERNIER ET À PART. Il ne conditionne rien — le versement
+                      part sans lui — mais c'est maintenant qu'on a le papier en main. Repoussé à un
+                      autre écran, il ne serait jamais numérisé.
+                    - 'form_start' pose 'enctype' tout seul dès qu'un champ fichier est là : rien à
+                      écrire, et rien à oublier le jour où on déplace ces lignes.
+                #}
+                <div class="grid gap-4 border-t border-border pt-4">
+                    {{ form_row(form.justificatif) }}
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        {{ form_row(form.justificatifReference) }}
+                        {{ form_row(form.justificatifLibelle) }}
+                    </div>
+                </div>
             </div>
             <div class="mt-6 flex items-center justify-end gap-3 border-t border-border pt-4">
                 <a href="{{ path('bilan.index') }}" class="btn btn-secondary">Annuler</a>

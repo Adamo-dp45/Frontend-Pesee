@@ -114,6 +114,28 @@ abstract class GestionController extends AbstractController
     }
 
     /*
+        - LE CHEMIN VERS LE JUSTIFICATIF D'UNE LIGNE, ou rien. Six écrans le composent — les
+          versements et leur fiche, le grand livre, les trois demandes — et la règle tient en une
+          phrase : la ligne publie sa pièce, le routeur donne l'adresse.
+
+        - UNE SEULE MÉTHODE parce que c'est un NOM DE ROUTE qu'on recopierait sinon six fois. Le
+          jour où '/justificatifs/{id}' change, un oubli ne lèverait pas à la compilation : il
+          rendrait un lien mort sur un écran, et seulement sur celui-là.
+
+        - NULL EST UNE RÉPONSE, pas un trou : la plupart des lignes n'ont pas de pièce, et la
+          cellule affiche un tiret. Composer l'URL quand même donnerait un lien qui répond 404, ce
+          qui ferait douter du document plutôt que de son absence.
+
+        @param array<string, mixed> $ligne
+    */
+    protected function urlJustificatif(array $ligne): ?string
+    {
+        return isset($ligne['pieceJointe']['id'])
+            ? $this->generateUrl('justificatif.voir', ['id' => $ligne['pieceJointe']['id']])
+            : null;
+    }
+
+    /*
         - Les options d'une liste déroulante, indexées par identifiant.
 
         - Construire cette carte côté Twig ne marche pas : le filtre 'merge' se comporte comme
@@ -134,5 +156,39 @@ abstract class GestionController extends AbstractController
         }
 
         return $options;
+    }
+
+    /*
+        - LA PÉRIODE D'UN FILTRE DE TABLE, traduite en deux bornes d'API. Elle ne se RELAIE pas
+          comme les autres filtres : le composant écrit 'periode_debut' et 'periode_fin' dans
+          l'URL, l'API attend 'champ[after]' et 'champ[before]'. Les noms ne se rencontrent nulle
+          part, d'où cette traduction — et elle n'a rien à faire dans la liste blanche des filtres,
+          qui ne sait que recopier une clé sur une autre.
+
+        - LA BORNE HAUTE COUVRE LA JOURNÉE ENTIÈRE, et c'est tout l'intérêt de la méthode. Sans
+          l'heure, « au 24/11 » s'arrête à minuit et laisse dehors toutes les lignes du jour qu'on
+          vient de demander. L'utilisateur voit une liste qui s'arrête la veille, sans un mot pour
+          le lui dire : il croit à un trou dans les données.
+
+        - LE CHAMP EST UN PARAMÈTRE parce que les écrans ne datent pas la même chose : une pesée
+          par sa sortie du pont ('peseeAt2'), un geste du journal ou un envoi de poste par leur
+          création. Trois écrans écrivaient sinon trois fois les mêmes six lignes, et la troisième
+          aurait fini par oublier les 23:59:59.
+
+        - UNE BORNE VIDE DISPARAÎT, elle ne devient pas une date par défaut : « depuis le début »
+          et « jusqu'à aujourd'hui » sont des réponses légitimes, et un filtre à moitié rempli ne
+          doit pas inventer l'autre moitié.
+
+        @return array<string, string>
+    */
+    protected function bornesDePeriode(Request $request, string $champ): array
+    {
+        $debut = trim((string) $request->query->get('periode_debut', ''));
+        $fin = trim((string) $request->query->get('periode_fin', ''));
+
+        return array_filter([
+            $champ . '[after]' => $debut !== '' ? $debut : null,
+            $champ . '[before]' => $fin !== '' ? $fin . ' 23:59:59' : null,
+        ], static fn(?string $borne): bool => $borne !== null);
     }
 }

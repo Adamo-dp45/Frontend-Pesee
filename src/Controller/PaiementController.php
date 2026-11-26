@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Domain\Helper\ApiHelper;
 use App\Domain\Helper\ApiExceptionHandlerHelper;
 use App\Domain\Service\ExportService;
+use App\Domain\Service\PieceJointeService;
 use App\Form\PaiementFormType;
 use App\Security\Exception\ApiException;
 use Symfony\Component\Form\FormError;
@@ -29,7 +30,8 @@ final class PaiementController extends GestionController
     public function __construct(
         private readonly ApiHelper $api,
         private readonly ApiExceptionHandlerHelper $apiExceptionHandler,
-        private readonly ExportService $export
+        private readonly ExportService $export,
+        private readonly PieceJointeService $pieces
     )
     {
     }
@@ -107,9 +109,20 @@ final class PaiementController extends GestionController
 
         if($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->api->post('/api/paiements', $form->getData() + ['operationId' => $operation]);
+                $versement = $this->api->post('/api/paiements', $form->getData() + ['operationId' => $operation]);
 
-                $this->addFlash('success', $this->messageVersement($modeChoisi));
+                /*
+                    - LE JUSTIFICATIF SUIT LE VERSEMENT, en second appel : l'argent est sorti par le
+                      chemin qui tient les règles, et la pièce se pose sur la ligne qui existe.
+                    - L'échec du dépôt NE FAIT PAS ÉCHOUER LE VERSEMENT, et le message le dit : la
+                      caisse a bougé, il ne manque qu'un papier.
+                */
+                $echec = $this->pieces->joindre($form, 'PAIEMENT', (int) ($versement['id'] ?? 0));
+
+                $this->addFlash(
+                    $echec === null ? 'success' : 'warning',
+                    $this->pieces->message($this->messageVersement($modeChoisi), $echec)
+                );
 
                 return $this->redirectToRoute('bilan.versements');
             } catch(ApiException $e) {
@@ -155,6 +168,32 @@ final class PaiementController extends GestionController
         }
 
         return null; // Poste hors du périmètre de la trésorerie : l'écran s'en passe plutôt que de mentir
+    }
+
+    /*
+        - LA FICHE D'UN VERSEMENT. Elle existe pour une raison précise : le justificatif. Une pièce
+          se joint au guichet, le reçu en main, et JAMAIS après coup — un argent déjà sorti ne se
+          justifie pas rétroactivement. Mais il faut bien pouvoir la RELIRE, et une liste n'est pas
+          l'endroit : on y cherche une ligne, on ne consulte pas un dossier.
+
+        - Ce n'est donc pas une seconde liste déguisée. Elle répond à « que s'est-il passé sur ce
+          versement-là » : les deux parts, la caisse d'où l'argent est sorti, ce que la passerelle a
+          répondu, et le document qui l'accompagne.
+
+        - 'PAIEMENT_VOIR' suffit : le cloisonnement est celui de l'API, qui rend 404 sur une ligne
+          hors périmètre — indiscernable d'une ligne inexistante, comme partout ailleurs.
+    */
+    #[Route('/{id<\d+>}', name: 'show', methods: ['GET'])]
+    #[IsGranted('PAIEMENT_VOIR')]
+    public function show(int $id): Response
+    {
+        $versement = $this->api->item('/api/paiements/' . $id);
+
+        return $this->render('paiement/show.html.twig', [
+            'versement' => $versement,
+            /* Nul quand il n'y en a pas : le gabarit n'a pas à savoir sous quelle adresse un justificatif se sert. */
+            'urlJustificatif' => $this->urlJustificatif($versement),
+        ]);
     }
 
     /*

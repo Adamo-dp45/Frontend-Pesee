@@ -41,6 +41,19 @@
     {% endif %}
 </twig:Card>
 
+{# Le papier sur lequel on tranche, en lecture seule : la demande écrite du planteur, quand elle a été numérisée #}
+<twig:Card class="mb-4">
+    <twig:Card:Header>
+        <twig:Card:Title>Justificatif</twig:Card:Title>
+    </twig:Card:Header>
+    <twig:Card:Content>
+        {{ include('partials/_justificatif.html.twig', {
+            piece: demande.pieceJointe|default(null), url: urlJustificatif,
+            vide: 'Aucune pièce n\'accompagne cette demande.'
+        }) }}
+    </twig:Card:Content>
+</twig:Card>
+
 {% if demande.montantDemande > (demande.fournisseur.soldeEpargne|default(0)) %}
     <twig:Alert variant="warning" class="mb-4">
         <twig:ux:icon name="lucide:triangle-alert" class="size-4" />

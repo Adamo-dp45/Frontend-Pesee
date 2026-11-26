@@ -1,0 +1,148 @@
+{#
+    - Le gabarit des RELEVÉS, rendu par Dompdf — qui ne comprend ni Tailwind ni CSS moderne, d'où
+      les styles en tête et les tableaux plutôt que des grilles.
+    - Il ne sait rien du domaine : titre, cartouche, blocs et note lui arrivent tout faits des
+      classes de 'Domain\Releve'. Un troisième relevé n'aura pas de gabarit à écrire.
+    - A4 PORTRAIT, à la différence des états : un relevé se lit et se classe, il n'a pas quinze
+      colonnes à faire tenir.
+
+    - PAS DE BANDEAU SOMBRE EN TÊTE DE COLONNE, et pas de lignes alternées. Un état imprimé se
+      balaie sur trois cents lignes et a besoin de repères forts ; un relevé tient sur une page et
+      se LIT. Le bandeau bleu y pesait plus que les chiffres, et le gris une ligne sur deux faisait
+      du bruit là où quatre lignes se suivent. Reste ce qui sépare vraiment : un filet sous
+      l'en-tête, un autre au-dessus du total.
+#}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <style>
+        @page { margin: 14mm 12mm; }
+        body { font-family: 'DejaVu Sans', sans-serif; font-size: 8.5pt; color: #1a1a1a; }
+
+        h1 { font-size: 15pt; margin: 0 0 1mm; font-weight: bold; }
+        .sous-titre { font-size: 9pt; color: #555; margin: 0; }
+        .cartouche { font-size: 8.5pt; text-align: right; color: #555; }
+        .cartouche .nom { font-weight: bold; font-size: 9.5pt; color: #1a1a1a; }
+        .entete { width: 100%; border-collapse: collapse; margin-bottom: 3mm; }
+        .entete td { border: none; vertical-align: top; padding: 0; }
+        .filet { border-bottom: 0.2mm solid #d8d8d8; margin-bottom: 5mm; }
+
+        /* Les tuiles : un fond très clair, pas de bordure. C'est le seul aplat du document. */
+        .chiffres { width: 100%; border-collapse: separate; border-spacing: 2mm 0; margin: 0 -2mm 6mm; }
+        .chiffres td { border: none; background: #f4f3f0; padding: 2.5mm 3mm; vertical-align: top; }
+        .chiffres .libelle { font-size: 7.5pt; color: #666; display: block; margin-bottom: 1mm; }
+        .chiffres .valeur { font-size: 11.5pt; font-weight: bold; display: block; }
+
+        h2 { font-size: 9.5pt; margin: 0 0 2mm; font-weight: bold; }
+        table.bloc { width: 100%; border-collapse: collapse; margin-bottom: 6mm; }
+        table.bloc th {
+            padding: 0 1.5mm 1.5mm; text-align: left; font-size: 7.5pt;
+            font-weight: normal; color: #666; border-bottom: 0.2mm solid #d8d8d8;
+        }
+        table.bloc td { padding: 1.6mm 1.2mm; font-size: 7pt; }
+        /*
+            - 'nowrap' SUR LES NOMBRES, et c'est ce qui permet de garder le « F » dans les cellules :
+              sans lui, « 7 200 000 F » se coupe en « 7 200 000 » et « F » dessous dès que neuf
+              colonnes se serrent, et le tableau double de hauteur. Le montant reste d'un bloc, la
+              colonne s'élargit de ce qu'il faut.
+        */
+        .nombre { text-align: right; white-space: nowrap; }
+
+        /* Le total : une ligne du tableau, sous ses propres colonnes, séparée par un filet. */
+        table.bloc tr.total td { border-top: 0.2mm solid #d8d8d8; padding-top: 2mm; font-weight: bold; }
+        table.bloc tr.total td.libelle { font-weight: normal; color: #666; }
+
+        .vide { color: #777; font-style: italic; margin: 0 0 6mm; font-size: 8pt; }
+        .cloture { width: 100%; border-collapse: collapse; border-top: 0.2mm solid #d8d8d8; margin-top: 2mm; }
+        .cloture td { border: none; padding: 2.5mm 0 0; font-size: 9.5pt; font-weight: bold; }
+        .cloture td.droite { text-align: right; }
+        .note { margin-top: 3mm; font-size: 7pt; color: #777; line-height: 1.4; }
+        /* La position de clôture et sa note ne se séparent pas : la phrase qu'on cite et ce qui la nuance appartiennent à la même page. */
+        .fin { page-break-inside: avoid; }
+    </style>
+</head>
+<body>
+    <table class="entete">
+        <tr>
+            <td>
+                <h1>{{ releve.titre }}</h1>
+                <p class="sous-titre">{{ releve.sousTitre }}</p>
+            </td>
+            {# Le cartouche : qui, et sur quelle période. C'est ce qu'on lit en premier sur un document classé. #}
+            <td class="cartouche">
+                {% for ligne in releve.identite %}
+                    <div class="{{ loop.first ? 'nom' }}">{{ ligne }}</div>
+                {% endfor %}
+                <div>{{ releve.periode.libelle }}</div>
+            </td>
+        </tr>
+    </table>
+    <div class="filet"></div>
+
+    {% for bloc in releve.blocs %}
+        {% if bloc.type == 'chiffres' %}
+            {# Le libellé au-dessus de sa valeur, dans la même case : un nombre sans nom ne se défend pas sur un document qui sort de l'entreprise. #}
+            <table class="chiffres">
+                <tr>
+                    {% for case in bloc.cases %}
+                        <td>
+                            <span class="libelle">{{ case.libelle }}</span>
+                            <span class="valeur">{{ case.valeur }}</span>
+                        </td>
+                    {% endfor %}
+                </tr>
+            </table>
+        {% else %}
+            <h2>{{ bloc.titre }}</h2>
+
+            {% if bloc.lignes is empty %}
+                <p class="vide">{{ bloc.note ?? 'Rien à afficher.' }}</p>
+            {% else %}
+                <table class="bloc">
+                    <thead>
+                        <tr>
+                            {% for cle, libelle in bloc.colonnes %}
+                                <th class="{{ cle in bloc.numeriques ? 'nombre' }}">{{ libelle }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ligne in bloc.lignes %}
+                            <tr>
+                                {% for cle in bloc.colonnes|keys %}
+                                    {# Les valeurs arrivent DÉJÀ mises en forme : le gabarit ne sait pas ce qu'est un franc #}
+                                    <td class="{{ cle in bloc.numeriques ? 'nombre' }}">{{ ligne[cle]|default('—') }}</td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+
+                        {% if bloc.total %}
+                            {% set colonnesDuLibelle = bloc.colonnesDuLibelle %}
+                            <tr class="total">
+                                <td class="libelle" colspan="{{ colonnesDuLibelle }}">{{ bloc.total.libelle }}</td>
+                                {# Chaque total tombe sous SA colonne : sinon il faut les compter à l'œil pour savoir ce qu'il additionne #}
+                                {% for cle in bloc.colonnes|keys|slice(colonnesDuLibelle) %}
+                                    <td class="{{ cle in bloc.numeriques ? 'nombre' }}">{{ bloc.total.valeurs[cle]|default('') }}</td>
+                                {% endfor %}
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            {% endif %}
+        {% endif %}
+    {% endfor %}
+
+    <div class="fin">
+    <table class="cloture">
+        <tr>
+            <td>{{ releve.cloture.libelle }}</td>
+            <td class="droite">{{ releve.cloture.valeur }}</td>
+        </tr>
+    </table>
+
+    {# Ce qui ne s'additionne pas, écrit noir sur blanc : sans cette ligne, un lecteur pressé fait l'addition. #}
+    <p class="note">{{ releve.note }} Document édité le {{ 'now'|date('d/m/Y à H:i') }}.</p>
+    </div>
+</body>
+</html>

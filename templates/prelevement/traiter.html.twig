@@ -54,6 +54,19 @@
     {% endif %}
 </twig:Card>
 
+{# Le papier sur lequel on tranche, en lecture seule : la demande écrite du planteur, quand elle a été numérisée #}
+<twig:Card class="mb-4">
+    <twig:Card:Header>
+        <twig:Card:Title>Justificatif</twig:Card:Title>
+    </twig:Card:Header>
+    <twig:Card:Content>
+        {{ include('partials/_justificatif.html.twig', {
+            piece: demande.pieceJointe|default(null), url: urlJustificatif,
+            vide: 'Aucune pièce n\'accompagne cette demande.'
+        }) }}
+    </twig:Card:Content>
+</twig:Card>
+
 {#
     - Ce que l'approbation fait, et surtout ce qu'elle ne fait PAS. Contrairement à une
         demande de solde, aucun argent ne bouge : personne ne doit attendre un mouvement de

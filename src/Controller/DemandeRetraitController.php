@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Domain\Helper\ApiExceptionHandlerHelper;
 use App\Domain\Helper\ApiHelper;
 use App\Domain\Helper\TableHelper;
+use App\Domain\Service\PieceJointeService;
 use App\Form\DemandeRetraitFormType;
 use App\Form\TraiterRetraitFormType;
 use App\Form\VersementRetraitFormType;
@@ -38,7 +39,8 @@ final class DemandeRetraitController extends GestionController
     public function __construct(
         private readonly ApiHelper $api,
         private readonly TableHelper $table,
-        private readonly ApiExceptionHandlerHelper $apiExceptionHandler
+        private readonly ApiExceptionHandlerHelper $apiExceptionHandler,
+        private readonly PieceJointeService $pieces
     )
     {
     }
@@ -62,6 +64,8 @@ final class DemandeRetraitController extends GestionController
             $enAttente = ($demande['statut'] ?? '') === 'EN_ATTENTE';
 
             return $demande + [
+                /* Le bordereau qui motive la demande, en lecture seule : il se joint à la création ou à la correction. */
+                'urlJustificatif' => $this->urlJustificatif($demande),
                 'urlTraitement' => $this->generateUrl('retrait.traiter', ['id' => $demande['id']]),
                 'urlEdit' => $this->generateUrl('retrait.edit', ['id' => $demande['id']]),
                 'urlAnnulation' => $this->generateUrl('retrait.annuler', ['id' => $demande['id']]),
@@ -93,13 +97,18 @@ final class DemandeRetraitController extends GestionController
             $saisie = $form->getData();
 
             try {
-                $this->api->post('/api/demande_retraits', [
+                $demande = $this->api->post('/api/demande_retraits', [
                     'fournisseur' => '/api/fournisseurs/' . $saisie['fournisseur'], // Relation en IRI
                     'montantDemande' => $saisie['montantDemande'],
                     'motif' => $saisie['motif'],
                 ]);
 
-                $this->addFlash('success', 'Demande envoyée à votre administrateur.');
+                $echec = $this->pieces->joindre($form, 'DEMANDE_RETRAIT', (int) ($demande['id'] ?? 0));
+
+                $this->addFlash(
+                    $echec === null ? 'success' : 'warning',
+                    $this->pieces->message('Demande envoyée à votre administrateur.', $echec)
+                );
 
                 return $this->redirectToRoute('retrait.index');
             } catch(ApiException $e) {
@@ -131,7 +140,13 @@ final class DemandeRetraitController extends GestionController
             try {
                 $this->api->patch('/api/demande_retraits/' . $id, $form->getData());
 
-                $this->addFlash('success', 'Demande corrigée.');
+                /* La correction est aussi la SECONDE CHANCE pour la pièce : un nouveau dépôt remplace le précédent. */
+                $echec = $this->pieces->joindre($form, 'DEMANDE_RETRAIT', $id);
+
+                $this->addFlash(
+                    $echec === null ? 'success' : 'warning',
+                    $this->pieces->message('Demande corrigée.', $echec)
+                );
 
                 return $this->redirectToRoute('retrait.index');
             } catch(ApiException $e) {
@@ -143,6 +158,8 @@ final class DemandeRetraitController extends GestionController
 
         return $this->render('retrait/edit.html.twig', [
             'demande' => $demande,
+            /* La pièce déjà jointe, montrée au-dessus du champ qui la remplacerait : un nouveau dépôt écrase le précédent sans rien demander. */
+            'urlJustificatif' => $this->urlJustificatif($demande),
             'form' => $form,
         ], new Response(status: $form->isSubmitted() && !$form->isValid() ? self::EN_ERREUR : Response::HTTP_OK));
     }
@@ -203,6 +220,8 @@ final class DemandeRetraitController extends GestionController
 
         return $this->render('retrait/traiter.html.twig', [
             'demande' => $demande,
+            /* Le papier sur lequel on tranche. En lecture seule : celui qui décide ne dépose pas la pièce de celui qui demande. */
+            'urlJustificatif' => $this->urlJustificatif($demande),
             'form' => $form,
         ], new Response(status: $form->isSubmitted() && !$form->isValid() ? self::EN_ERREUR : Response::HTTP_OK));
     }

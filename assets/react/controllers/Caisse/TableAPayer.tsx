@@ -242,7 +242,7 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
         },
         {
             id: 'montantenvol',
-            header: 'En vol',
+            header: 'Transfert en cours',
             meta: { aDroite: true },
             /* Sorti de la caisse sans réponse de la passerelle. Sans lui, la file affiche le même reste avant et après un versement, comme si le geste n'avait rien produit. */
             cell: ({ row }) => (
@@ -484,7 +484,7 @@ function Carte({ ligne, onVerser }: { ligne: Ligne; onVerser: (part: PartARegler
 
                 {/* L'en-vol explique un reste qui n'a pas bougé après un versement : l'argent est parti, rien ne le compte versé. */}
                 {(ligne.montantenvol ?? 0) > 0 && (
-                    <div className="text-right text-xs text-muted-foreground">{franc(ligne.montantenvol)} en vol</div>
+                    <div className="text-right text-xs text-muted-foreground">{franc(ligne.montantenvol)} en cours de transfert</div>
                 )}
             </div>
 

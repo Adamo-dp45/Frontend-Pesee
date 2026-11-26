@@ -215,10 +215,17 @@ final class BilanController extends GestionController
 
         /* Chaque ligne porte ses URL, composées ici : React n'en fabrique aucune, le routeur reste la seule source des chemins. */
         $donnees['items'] = array_map(fn(array $paiement): array => $paiement + [
+            'urlVersement' => $this->generateUrl('paiement.show', ['id' => $paiement['id']]),
             'urlPesee' => isset($paiement['operation']['id'])
                 ? $this->generateUrl('pesee.voir', ['id' => $paiement['operation']['id']])
                 : null,
             'urlRecu' => $this->generateUrl('paiement.recu', ['id' => $paiement['id']]),
+            /*
+                - LE JUSTIFICATIF SE LIT D'ICI, il ne s'y dépose pas. Une pièce de versement se
+                  joint au guichet, le reçu en main, et nulle part ailleurs : rouvrir le dépôt sur
+                  la liste reviendrait à dire qu'on peut justifier après coup un argent déjà sorti.
+            */
+            'urlJustificatif' => $this->urlJustificatif($paiement),
         ], $donnees['items']);
 
         return $this->render('bilan/versements.html.twig', $donnees + [
@@ -259,6 +266,16 @@ final class BilanController extends GestionController
             self::FILTRES_CAISSES,
             self::TRIS_CAISSES
         );
+
+        /*
+            - SEULES DEUX NATURES D'ÉCRITURE portent une pièce : la recharge et la dotation, les
+              deux seuls gestes de caisse qui partent d'un formulaire. Les autres naissent d'un
+              versement ou d'une demande, et c'est celle-là qui porte le papier — le grand livre
+              affichera donc surtout des tirets, et c'est exact.
+        */
+        $donnees['items'] = array_map(fn(array $ecriture): array => $ecriture + [
+            'urlJustificatif' => $this->urlJustificatif($ecriture),
+        ], $donnees['items']);
 
         return $this->render('bilan/caisses.html.twig', $donnees + [
             'periode' => $periode,

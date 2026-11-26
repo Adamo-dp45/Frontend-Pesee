@@ -60,8 +60,9 @@ export interface BaremeBref {
 }
 
 /*
-    - Une classe de planteurs. La grille de tarifs n'arrive que sur la FICHE ('read:…:item'), jamais
-      sur la liste : une collection par ligne ferait une requête par ligne.
+    - Une classe de planteurs. La grille de tarifs arrive AUSSI sur la liste — l'écran des tarifs
+      montre celle de chaque catégorie, et elles se comptent sur les doigts d'une main — mais elle
+      n'est pas déclarée ici : seul le gabarit Twig la lit, aucune table React ne l'affiche.
 */
 export interface CategorieFournisseur {
     id: number
@@ -97,6 +98,9 @@ export interface Fournisseur extends AvecPesees {
     nom: string
     prenom: string | null
     nomComplet: string
+    /* Le nom suivi de son code, tel que l'API l'assemble : c'est ce qui remplit les listes
+       déroulantes, où deux homonymes sans code seraient indiscernables. */
+    nomAvecCode: string
     contact1: string | null
     contact2: string | null
     reseau: ReseauMobile | null
@@ -216,6 +220,27 @@ export interface Paiement {
     /* Qui a engagé l'argent. Nul quand c'est un automatisme : la réconciliation, ou le
        remboursement d'un versement échoué. */
     initiePar: UserBref | null
+    /* Le justificatif, quand il y en a un. Joint AU MOMENT du versement et jamais après : ce que
+       la ligne en publie ne sert donc qu'à le relire. 'chemin' n'y est pas, et c'est voulu — le
+       nom sur le disque est la seconde barrière du stockage et ne sort jamais de l'API. */
+    pieceJointe: PieceJointeBref | null
+}
+
+/*
+    - Ce qu'une ligne d'argent publie de sa pièce : de quoi la NOMMER à l'écran, pas de quoi
+      l'ouvrir. Le fichier se demande au web, qui va le chercher avec son jeton — un lien direct
+      vers l'API arriverait sans rien.
+*/
+export interface PieceJointeBref {
+    id: number
+    /* Le nom envoyé par l'utilisateur. Il ne sert qu'à réafficher, jamais à ouvrir quoi que ce soit. */
+    nomOrigine: string | null
+    typeMime: string | null
+    taille: number
+    /* Le numéro de pièce COMPTABLE, celui du classeur — à ne pas confondre avec 'Paiement.reference',
+       qui vient de la passerelle et sert de clé d'idempotence au webhook. */
+    reference: string | null
+    libelle: string | null
 }
 
 export type StatutDemande = 'EN_ATTENTE' | 'APPROUVEE' | 'REJETEE' | 'ANNULEE'
@@ -243,6 +268,9 @@ export interface DemandePrelevement {
     createdAt: string
     /* Le libellé du statut vient de l'API : les deux écrans ne peuvent pas diverger. */
     statutLibelle: string
+    /* La demande écrite du planteur, quand elle a été numérisée. Jointe à la création ou à la
+       correction : une demande, elle, se corrige tant qu'elle attend. */
+    pieceJointe: PieceJointeBref | null
 }
 
 /*
@@ -273,6 +301,8 @@ export interface DemandeRetrait {
        les deux cas, parce que l'accord, lui, n'a pas changé. */
     paiement: { createdAt: string } | null
     createdAt: string
+    /* La demande écrite du planteur. C'est elle qu'on relit avant d'accorder un retrait. */
+    pieceJointe: PieceJointeBref | null
 }
 
 export interface DemandeSolde {
@@ -292,6 +322,8 @@ export interface DemandeSolde {
     createdAt: string
     /* Le libellé du statut vient de l'API : les deux écrans ne peuvent pas diverger. */
     statutLibelle: string
+    /* Le bordereau qui motive la demande : l'état de caisse du poste, le décompte des billets. */
+    pieceJointe: PieceJointeBref | null
 }
 
 export type SensMouvement = 'CREDIT' | 'DEBIT'
@@ -322,6 +354,10 @@ export interface MouvementCaisse {
     paiement: { id: number; reference: string; montant: number } | null
     demandeSolde: { id: number } | null
     createdAt: string
+    /* Le bordereau de l'écriture : le reçu d'un dépôt pour une recharge, la décharge signée par
+       l'opérateur pour une dotation. Sur une dotation c'est l'écriture d'ENTRÉE qui le porte,
+       celle du poste — la seule des deux que l'opérateur puisse lire. */
+    pieceJointe: PieceJointeBref | null
 }
 
 /*

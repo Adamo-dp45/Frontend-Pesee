@@ -213,23 +213,11 @@ final class SiteController extends GestionController
         });
     }
 
-    #[Route('/{id<\d+>}/dotation', name: 'dotation', methods: ['POST'])]
-    #[IsGranted('SITE_ATTRIBUER')] // Doter, c'est attribuer : l'API pose le même droit sur les deux
-    public function dotation(int $id, Request $request): Response
-    {
-        return $this->agir($request, $id, function () use ($id, $request): string {
-            // La caisse vient du formulaire : l'argent ne traverse pas d'une caisse à l'autre, il faut donc dire laquelle
-            $caisse = (string) $request->request->get('caisse');
-
-            $this->api->patch('/api/sites/' . $id . '/dotation', [
-                'caisse' => $caisse === '' ? null : $caisse,
-                'montant' => $request->request->getInt('montant'),
-                'motif' => $this->ouNull($request->request->get('motif')),
-            ]);
-
-            return sprintf('%s dotée. L\'argent a quitté la même caisse de l\'entreprise.', self::CAISSES_SITE[$caisse] ?? 'Caisse');
-        });
-    }
+    /*
+        - LA DOTATION N'EST PLUS ICI : elle a son écran, 'caisse.dotation'. La route a été retirée
+          plutôt que laissée en place sans formulaire, parce qu'une route de geste d'argent que
+          plus aucun écran n'emprunte ne se vérifie plus et finit par diverger de celle qui sert.
+    */
 
     #[Route('/{id<\d+>}/identifiants', name: 'identifiants', methods: ['POST'])]
     #[IsGranted('SITE_CREER')]

@@ -29,7 +29,7 @@
             icone: 'lucide:hand-coins'
         }) }}
         {{ include('tableau_de_bord/_kpi.html.twig', {
-            titre: 'En vol', valeur: totaux.montantEnVol|default(0), unite: 'F',
+            titre: 'Transfert en cours', valeur: totaux.montantEnVol|default(0), unite: 'F',
             detail: (totaux.nbEnVol|default(0))|number_format(0, ',', ' ') ~ ' sans réponse de la passerelle',
             icone: 'lucide:send'
         }) }}
@@ -59,7 +59,7 @@
                                 <twig:Table:Head>Mode</twig:Table:Head>
                                 <twig:Table:Head class="text-right">Versements</twig:Table:Head>
                                 <twig:Table:Head class="text-right">Montant</twig:Table:Head>
-                                <twig:Table:Head class="text-right">En vol</twig:Table:Head>
+                                <twig:Table:Head class="text-right">Transfert en cours</twig:Table:Head>
                             </twig:Table:Row>
                         </twig:Table:Header>
                         <twig:Table:Body>
@@ -98,7 +98,7 @@
                                 <twig:Table:Head>Pont bascule</twig:Table:Head>
                                 <twig:Table:Head class="text-right">Versements</twig:Table:Head>
                                 <twig:Table:Head class="text-right">Montant</twig:Table:Head>
-                                <twig:Table:Head class="text-right">En vol</twig:Table:Head>
+                                <twig:Table:Head class="text-right">Transfert en cours</twig:Table:Head>
                             </twig:Table:Row>
                         </twig:Table:Header>
                         <twig:Table:Body>

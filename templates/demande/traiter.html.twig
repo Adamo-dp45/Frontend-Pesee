@@ -71,6 +71,25 @@
 </twig:Card>
 
 {#
+    - LE PAPIER SUR LEQUEL ON TRANCHE. C'est ici qu'il sert le plus : l'écran de décision est le
+      seul où quelqu'un d'autre que le demandeur lit la demande, et un état de caisse scanné vaut
+      mieux qu'un motif tapé en trois mots.
+    - EN LECTURE SEULE : celui qui décide ne dépose pas la pièce de celui qui demande. La seconde
+      chance, c'est la correction de la demande, tant qu'elle attend.
+#}
+<twig:Card class="mb-4">
+    <twig:Card:Header>
+        <twig:Card:Title>Justificatif</twig:Card:Title>
+    </twig:Card:Header>
+    <twig:Card:Content>
+        {{ include('partials/_justificatif.html.twig', {
+            piece: demande.pieceJointe|default(null), url: urlJustificatif,
+            vide: 'Aucune pièce n\'accompagne cette demande.'
+        }) }}
+    </twig:Card:Content>
+</twig:Card>
+
+{#
     - Une caisse qu'un pont bascule ne tient pas — la bancaire est à l'entreprise seule. Le
         formulaire de demande ne la propose pas et l'API refuserait la dotation : reste le cas
         d'une demande arrivée par un autre chemin, qu'il vaut mieux nommer que laisser deviner.

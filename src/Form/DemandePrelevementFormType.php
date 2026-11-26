@@ -2,6 +2,7 @@
 
 namespace App\Form;
 
+use App\Form\Champ\Justificatif;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
@@ -64,6 +65,8 @@ class DemandePrelevementFormType extends AbstractType
                 'constraints' => [new Length(max: 500)],
             ])
         ;
+
+        Justificatif::ajouter($builder, 'La demande écrite du planteur, s\'il y en a une. PDF ou photo, 5 Mo au plus.');
     }
 
     public function configureOptions(OptionsResolver $resolver): void
