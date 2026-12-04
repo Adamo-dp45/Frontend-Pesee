@@ -13,7 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/asse
 import { cn } from '@/assets/lib/utils'
 import { ServerDataTable } from '../../components/server/server-data-table'
 import { entetesDepuis } from '../../components/server/server-data-table-column-header'
-import { dateSeule, Etat, numero, texte } from '../../components/cellules'
+import { dateSeule, Etat, numero, teinteDuReste, texte } from '../../components/cellules'
 import { ServerMeta, ServerTableFilter, SortMeta } from '../../hooks/useServerTable'
 import ModaleVersement, { LigneAVerser, PartARegler } from './ModaleVersement'
 import ModaleVersementLot, { LotAVerser } from './ModaleVersementLot'
@@ -292,7 +292,8 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
             cell: ({ row }) => (
                 <CasePart
                     ligne={row.original}
-                    montant={franize(row.original.montantdu)}
+                    montantBrut={row.original.montantdu}
+                    reste={row.original.resteapayerproduit ?? 0}
                     aRegler={engageableProduit(row.original)}
                     coche={partsDe(row.original).produit}
                     ouvert={cochable(row.original)}
@@ -309,8 +310,9 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
             cell: ({ row }) => (
                 <CasePart
                     ligne={row.original}
-                    montant={franize(row.original.montanttransport)}
+                    montantBrut={row.original.montanttransport}
                     apres={<Infobulle texte={row.original.explicationTransport} />}
+                    reste={row.original.resteapayertransport ?? 0}
                     aRegler={engageableTransport(row.original)}
                     coche={partsDe(row.original).transport}
                     ouvert={cochable(row.original)}
@@ -634,10 +636,17 @@ function messagesDe(ligne: Ligne): Messages {
       deux fois avant qu'on se demande pourquoi ; son absence dit déjà que tout est réglé de ce
       côté-là.
 */
-function CasePart({ ligne, montant, apres, aRegler, coche, ouvert, onBasculer, libelle }: {
+function CasePart({ ligne, montantBrut, apres, reste, aRegler, coche, ouvert, onBasculer, libelle }: {
     ligne: Ligne
-    montant: React.ReactNode
+    /* LE NOMBRE ET NON SON RENDU : la case le formate elle-même, parce qu'elle doit aussi le
+       comparer à ce qu'il reste. Elle recevait du JSX, et retrouvait le montant en relisant le
+       libellé de la part — « la récolte » décidait quelle colonne on lisait. */
+    montantBrut: number | null
     apres?: React.ReactNode
+    /* CE QUE LE PLANTEUR A ENCORE À TOUCHER sur cette part, et 'aRegler' ce que l'API accepterait
+       d'engager maintenant. Les deux diffèrent dès qu'un versement est en vol, et c'est tout
+       l'objet de la couleur ci-dessous. */
+    reste: number
     aRegler: number
     coche: boolean
     ouvert: boolean
@@ -645,6 +654,16 @@ function CasePart({ ligne, montant, apres, aRegler, coche, ouvert, onBasculer, l
     libelle: string
 }) {
     const cochable = ouvert && aRegler > 0
+
+    /*
+        - VERT CE QUI EST FINI, ROUGE CE QUI RESTE DÛ, part par part : au guichet on cherche d'un
+          coup d'œil ce qu'il reste à sortir, et deux montants gris côte à côte ne le disent pas.
+
+        - ON LUI PASSE LE RESTE À PAYER, et non le reste À ENGAGER. Une part dont tout est en vol
+          n'a plus rien à cocher, mais l'argent peut revenir : la peindre en vert annoncerait une
+          remise que la passerelle n'a pas confirmée. Elle reste rouge jusqu'à sa réponse.
+    */
+    const teinte = teinteDuReste(montantBrut ?? 0, reste)
 
     return (
         <div className="flex flex-col items-end gap-0.5">
@@ -656,11 +675,22 @@ function CasePart({ ligne, montant, apres, aRegler, coche, ouvert, onBasculer, l
                         aria-label={`Régler ${libelle} de la pesée ${ligne.numticket ?? ligne.codepesee ?? ligne.id}`}
                     />
                 )}
-                <span className={cn(coche && 'font-medium')}>{montant}</span>
+                <span
+                    className={cn(teinte, coche && 'font-medium')}
+                    /* La couleur seule ne dit rien à qui ne la distingue pas : la phrase, elle, se
+                       lit au survol et se prononce à voix haute. */
+                    title={teinte === undefined
+                        ? undefined
+                        : reste > 0
+                            ? `Il reste ${reste.toLocaleString('fr-FR')} F à verser sur ${libelle}`
+                            : `Rien à verser sur ${libelle}`}
+                >
+                    {franize(montantBrut)}
+                </span>
                 {apres}
             </span>
 
-            {cochable && aRegler !== (libelle === 'la récolte' ? ligne.montantdu : ligne.montanttransport) && (
+            {cochable && aRegler !== montantBrut && (
                 <span className="text-xs font-normal whitespace-nowrap text-muted-foreground">
                     à régler {aRegler.toLocaleString('fr-FR')} F
                 </span>

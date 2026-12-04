@@ -39,13 +39,18 @@
                     <input type="hidden" name="{{ cle }}" value="{{ valeur }}">
                 {% endif %}
             {% endfor %}
+            {#
+                - '?? ' '' ' PARCE QU'UNE BORNE PEUT MANQUER : le bilan des pesées n'en impose aucune,
+                  et un composant Twig refuse un attribut à 'null' — il demande une chaîne vide pour
+                  dire « pas de valeur ». Un champ de date vide, c'est précisément « sans limite ».
+            #}
             <div>
                 <twig:Label for="du" class="text-xs">Du</twig:Label>
-                <twig:Input type="date" id="du" name="du" value="{{ periode.du }}" class="h-9" />
+                <twig:Input type="date" id="du" name="du" value="{{ periode.du ?? '' }}" class="h-9" />
             </div>
             <div>
                 <twig:Label for="au" class="text-xs">Au</twig:Label>
-                <twig:Input type="date" id="au" name="au" value="{{ periode.au }}" class="h-9" />
+                <twig:Input type="date" id="au" name="au" value="{{ periode.au ?? '' }}" class="h-9" />
             </div>
             {# Un bouton plein : c'est l'action de la ligne, et en contour il se lisait comme une étiquette #}
             <twig:Button type="submit" size="sm">Appliquer</twig:Button>

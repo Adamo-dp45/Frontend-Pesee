@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Domain\Bilan\GroupementPesees;
 use App\Domain\Builder\TableQueryBuilder;
 use App\Domain\Export\Etat;
 use App\Domain\Helper\ApiHelper;
@@ -87,45 +88,31 @@ final class BilanController extends GestionController
     {
     }
 
+    /*
+        - DEUX DISPOSITIONS POUR LA MÊME LISTE : à plat, ou pliée par mois puis par planteur. Le
+          choix vit dans l'URL comme les filtres — un écran groupé se partage tel quel, et le
+          bouton retour le défait.
+    */
+    private const VUE_GROUPEE = 'groupe';
+
     #[Route('', name: 'index', methods: ['GET'])]
     #[IsGranted('OPERATION_VOIR')]
     public function index(Request $request): Response
     {
-        $periode = Periode::depuis($request);
-
         /*
-            - La période passe en filtre FIXE : elle est calculée par le contrôleur, pas relayée depuis l'URL, et elle ne doit pas pouvoir être écrasée par un paramètre inattendu.
+            - AUCUNE PÉRIODE N'EST POSÉE D'OFFICE SUR CET ÉCRAN, et c'est la correction du
+              04/12/2026. Le mois en cours s'y imposait tout seul : une pesée d'un autre mois
+              devenait introuvable, et l'écran n'était pas vide, il était INCOMPLET — ce qui ne se
+              voit pas. Les deux champs de dates de l'en-tête restent là pour qui veut resserrer.
+            - Les trois autres bilans gardent le mois en cours : on y regarde de l'ARGENT qui a
+              bougé, et « tout depuis le début » n'y est la question de personne.
         */
-        $donnees = $this->table->handleRelated(
-            '/api/operations',
-            $request->query->all(),
-            $this->bornes($periode),
-            self::FILTRES,
-            self::TRIS
-        );
+        $periode = Periode::libre($request);
+        $vue = $request->query->get('vue') === self::VUE_GROUPEE ? self::VUE_GROUPEE : 'liste';
 
-        /*
-            - Chaque ligne porte ses URL, composées ici. React n'en fabrique aucune, et c'est le contrôleur qui décide si une pesée est payable : terminée et non soldée. Une pesée en cours n'a rien à régler, elle n'a pas encore de poids net.
-        */
-        $donnees['items'] = array_map(function(array $pesee): array {
-            /*
-            - 'resteapayer' vient de l'API, et c'est tout l'intérêt : il tient compte du transport, de
-              la retenue et de ce qui est déjà versé sur CHAQUE part. La formule d'avant — « dû moins
-              payé » — ignorait les trois : une pesée dont la seule récolte était soldée perdait son
-              lien « Verser » alors que son transport restait dû.
-        */
-        $reste = (int) ($pesee['resteapayer'] ?? 0);
-
-            return $pesee + [
-                'url' => $this->generateUrl('pesee.voir', ['id' => $pesee['id']]),
-                'urlPaiement' => ($pesee['statut'] ?? '') === 'TERMINEE' && $reste > 0
-                    ? $this->generateUrl('paiement.new', ['operation' => $pesee['id']])
-                    : null,
-            ];
-        }, $donnees['items']);
-
-        return $this->render('bilan/index.html.twig', $donnees + [
+        $commun = [
             'periode' => $periode,
+            'vue' => $vue,
             // Les totaux ne portent QUE la période : un agrégat filtré ligne à ligne ne serait plus un total
             'production' => $this->api->item('/api/stats/production', $periode->versParametres()),
             'referentiels' => $this->api->item('/api/stats/referentiels'),
@@ -142,7 +129,85 @@ final class BilanController extends GestionController
             'produits' => $this->options($this->api->all('/api/produits'), 'libelle'),
             'planteurs' => $this->options($this->api->all('/api/fournisseurs'), 'nomAvecCode'),
             'payable' => $this->isGranted('PAIEMENT_PAYER'),
-        ]);
+        ];
+
+        /*
+            - LA VUE GROUPÉE NE PAGINE PAS : ce sont ses mois qui tiennent ce rôle, et ses en-têtes
+              portent des totaux qu'une page ne saurait pas calculer. Elle ne reçoit donc ni
+              'items', ni 'meta', ni 'sortMeta' — les lui envoyer vides laisserait croire à une
+              liste de zéro ligne.
+        */
+        if($vue === self::VUE_GROUPEE) {
+            return $this->render('bilan/index.html.twig', $commun + [
+                'queryParams' => $request->query->all(),
+                'groupe' => $this->arbre($request, $periode),
+            ]);
+        }
+
+        /*
+            - La période passe en filtre FIXE : elle est calculée par le contrôleur, pas relayée depuis l'URL, et elle ne doit pas pouvoir être écrasée par un paramètre inattendu.
+        */
+        $donnees = $this->table->handleRelated(
+            '/api/operations',
+            $request->query->all(),
+            $this->bornes($periode),
+            self::FILTRES,
+            self::TRIS
+        );
+
+        $donnees['items'] = array_map($this->avecUrls(...), $donnees['items']);
+
+        return $this->render('bilan/index.html.twig', $donnees + $commun + ['groupe' => null]);
+    }
+
+    /*
+        - L'ARBRE MOIS → PLANTEUR, LU SUR TOUT LE RÉSULTAT FILTRÉ. Ses en-têtes portent des totaux :
+          « Décembre 2026 — 128 pesées » calculé sur les vingt-cinq lignes d'une page serait faux, et
+          un planteur se retrouverait coupé en deux d'une page à l'autre. C'est la repagination que
+          font déjà les exports, bornée et qui DIT où elle s'arrête.
+
+        - L'ORDRE EST IMPOSÉ ET REMPLACE CELUI DE L'URL : les plus récentes d'abord, pour qu'une
+          coupure, s'il y en a une, tombe sur les plus anciennes. Un tri par colonne n'a plus de
+          sens une fois l'arbre rangé par mois puis par planteur — l'écran groupé n'affiche donc
+          aucune flèche, plutôt que d'en afficher une qui ne trierait qu'à l'intérieur d'un groupe.
+
+        @return array<string, mixed>
+    */
+    private function arbre(Request $request, Periode $periode): array
+    {
+        $parametres = $this->requete($request, $periode);
+        unset($parametres['page'], $parametres['itemsPerPage']);
+        $parametres['order'] = ['peseeAt2' => 'desc'];
+
+        $resultat = $this->api->allUpTo('/api/operations', GroupementPesees::LIGNES_MAX, $parametres);
+
+        return GroupementPesees::depuis(array_map($this->avecUrls(...), $resultat['items']), $resultat['total']);
+    }
+
+    /*
+        - Chaque ligne porte ses URL, composées ici. React n'en fabrique aucune, et c'est le
+          contrôleur qui décide si une pesée est payable : terminée et non soldée. Une pesée en
+          cours n'a rien à régler, elle n'a pas encore de poids net.
+
+        - 'resteapayer' vient de l'API, et c'est tout l'intérêt : il tient compte du transport, de
+          la retenue et de ce qui est déjà versé sur CHAQUE part. La formule d'avant — « dû moins
+          payé » — ignorait les trois : une pesée dont la seule récolte était soldée perdait son
+          lien « Verser » alors que son transport restait dû.
+
+        @param array<string, mixed> $pesee
+
+        @return array<string, mixed>
+    */
+    private function avecUrls(array $pesee): array
+    {
+        $reste = (int) ($pesee['resteapayer'] ?? 0);
+
+        return $pesee + [
+            'url' => $this->generateUrl('pesee.voir', ['id' => $pesee['id']]),
+            'urlPaiement' => ($pesee['statut'] ?? '') === 'TERMINEE' && $reste > 0
+                ? $this->generateUrl('paiement.new', ['operation' => $pesee['id']])
+                : null,
+        ];
     }
 
     /*
@@ -153,7 +218,8 @@ final class BilanController extends GestionController
     #[IsGranted('OPERATION_VOIR')]
     public function exportExcel(Request $request): Response
     {
-        $periode = Periode::depuis($request);
+        /* 'libre()' comme la liste : un export qui imposerait le mois en cours ne sortirait pas ce qui est à l'écran. */
+        $periode = Periode::libre($request);
 
         return $this->export->excel(Etat::pesees(), $this->requete($request, $periode), $periode);
     }
@@ -169,7 +235,7 @@ final class BilanController extends GestionController
     #[IsGranted('OPERATION_VOIR')]
     public function exportPdf(Request $request): Response
     {
-        $periode = Periode::depuis($request);
+        $periode = Periode::libre($request);
 
         return $this->export->pdf(Etat::pesees(), $this->requete($request, $periode), $periode);
     }
@@ -180,14 +246,20 @@ final class BilanController extends GestionController
         return $this->tableQuery->buildParams($request->query->all(), self::FILTRES, self::TRIS) + $this->bornes($periode);
     }
 
-    /** @return array<string, string> */
+    /*
+        - Les bornes couvrent la journée entière, comme le fait l'écran « Bilan standard » du poste.
+        - UNE BORNE ABSENTE NE S'ENVOIE PAS. Depuis que cet écran n'impose plus de période, elle
+          peut manquer — et une date vide ne serait pas lue comme « pas de limite » mais comme une
+          borne à part entière, qui viderait la liste.
+
+        @return array<string, string>
+    */
     private function bornes(Periode $periode): array
     {
-        // Les bornes couvrent la journée entière, comme le fait l'écran « Bilan standard » du poste
-        return [
+        return array_filter([
             'peseeAt2[after]' => $periode->du,
-            'peseeAt2[before]' => $periode->au . ' 23:59:59',
-        ];
+            'peseeAt2[before]' => $periode->au !== null ? $periode->au . ' 23:59:59' : null,
+        ], static fn(?string $borne): bool => $borne !== null);
     }
 
     /*
@@ -293,10 +365,10 @@ final class BilanController extends GestionController
      */
     private function bornesCreation(Periode $periode): array
     {
-        return [
+        return array_filter([
             'createdAt[after]' => $periode->du,
-            'createdAt[before]' => $periode->au . ' 23:59:59',
-        ];
+            'createdAt[before]' => $periode->au !== null ? $periode->au . ' 23:59:59' : null,
+        ], static fn(?string $borne): bool => $borne !== null);
     }
 
     /*

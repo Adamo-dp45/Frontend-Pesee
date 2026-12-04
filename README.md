@@ -197,6 +197,26 @@ tête, liste filtrable, un export Excel et une impression — et un partiel d'on
 (`bilan/_onglets.html.twig`) qui emporte la période d'un écran à l'autre. Sans elle, on
 comparerait deux périodes en croyant comparer deux chiffres.
 
+**Le bilan des pesées, lui, n'impose AUCUNE période.** Les deux autres s'ouvrent sur le mois en
+cours — on y regarde de l'argent qui a bougé, et c'est la bonne question. Sur les pesées, non : on
+y cherche un ticket avant de savoir de quel mois il est, et le mois posé d'office rendait
+introuvable tout ce qui tombait ailleurs. L'écran n'était pas vide, il était **incomplet**, ce qui
+ne se voit pas. `Periode::libre()` lit les bornes sans en inventer, et les deux champs de dates
+restent là pour resserrer. Côté API, `/stats/production` a cessé de supposer le mois en cours pour
+la même raison : des cartes de totaux décrivant décembre au-dessus d'une liste qui montre tout,
+c'est deux chiffres pour un même écran, dont l'un est faux sans le dire.
+
+**Et il se lit de deux façons** (`?vue=groupe`) : à plat, ou plié par mois puis par planteur, tout
+refermé au départ, chaque en-tête portant ses propres totaux. Ces totaux sont la seule difficulté
+de l'écran — calculés sur les vingt-cinq lignes affichées ils seraient faux, et un planteur se
+retrouverait coupé en deux d'une page à l'autre. Le contrôleur repagine donc tout le résultat
+filtré, comme le font les exports (`ApiHelper::allUpTo()`, `GroupementPesees`), et **dit où il
+s'est arrêté** : au-delà de trois mille pesées, une bande annonce combien le filtre en ramène
+vraiment et renvoie vers l'export. Une page voyage dans un attribut HTML et vit dans la mémoire du
+navigateur, là où un classeur se télécharge — d'où un plafond plus bas que celui des exports, et
+jamais muet. Le tri par colonne disparaît en vue groupée : l'ordre y est imposé, et une flèche qui
+ne trierait qu'à l'intérieur d'un planteur promettrait autre chose que ce qu'elle fait.
+
 **Ce sont les SEULS écrans de leur ressource.** `/paiements` affichait la même table de versements
 sans période, sans totaux et sans export : **l'adresse n'existe plus**, et il ne reste de
 `PaiementController` que ce qui n'est pas une liste — engager un versement, et le reçu. Le grand
@@ -329,9 +349,12 @@ parce que les deux refus courants sont empêchés d'avance. Le formulaire comple
 il porte la caisse du poste et l'échéancier de la pesée.
 
 **On règle aussi plusieurs pesées d'un coup**, en les cochant : au guichet le planteur se présente
-avec trois tickets. **Aucun montant ne se saisit** — cocher une pesée veut dire la régler en
-entier, et c'est l'API qui calcule ce qui reste. Le seul choix est la part : tout, la récolte, le
-transport. Trois décisions d'écran portent ce geste :
+avec trois tickets. **Aucun montant ne se saisit** — cocher une part veut dire la régler en entier,
+et c'est l'API qui calcule ce qui reste. **On coche une PART, et non une pesée** : la case vit dans
+la colonne de la récolte et dans celle du transport, et celle du bout de ligne n'est qu'un raccourci
+qui prend les deux ensemble. Le planteur réclame le transport du dernier voyage, qu'il a avancé de
+sa poche, et la récolte d'avant-hier, qui est pesée depuis — une part unique pour tout le lot
+l'obligeait à deux versements. Trois décisions d'écran portent ce geste :
 
 - **Un seul planteur à la fois, et le verrou se voit.** Dès qu'une ligne est cochée, les cases des
   autres planteurs se ferment et leurs lignes s'estompent (`classeLigne`). L'API refuse un lot
@@ -713,5 +736,5 @@ fatales d'avant le démarrage du noyau — est au §12 du README de l'API, qui p
 ## 7. Ce qui reste à faire
 
 Les fonctionnalités prévues, ce qu'il faut avoir tranché avant chacune et les écarts connus vivent
-dans `A-FAIRE.md`, à la racine du dépôt de l'API — elles touchent les deux côtés, et l'API porte
-les règles.
+dans `brl.md`, à la racine du dépôt de l'API — elles touchent les deux côtés, et l'API porte les
+règles. C'est un brouillon de travail, **non versionné** : il ne suit pas un clone neuf.

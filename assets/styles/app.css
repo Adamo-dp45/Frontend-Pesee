@@ -186,6 +186,17 @@
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
+    /*
+        - DEUX COULEURS DE DOMAINE, et elles ne doublent pas 'destructive' : le rouge d'une part qui
+          reste due ne dit pas qu'on s'est trompé, il dit qu'il y a encore de l'argent à sortir.
+          Confondre les deux ferait du rouge la couleur de l'erreur ET celle de la dette, et plus
+          personne ne regarderait ni l'une ni l'autre.
+        - 'inline' garde le 'var()' DANS l'utilitaire : 'text-solde' compile en
+          'color: var(--color-green)', donc le thème sombre, qui redéfinit ce vert, s'applique
+          encore. Déclarées hors de ce bloc, elles seraient figées sur la valeur du thème clair.
+    */
+    --color-solde: var(--color-green);
+    --color-impaye: var(--color-red);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);

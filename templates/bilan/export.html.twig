@@ -52,7 +52,8 @@
 <body>
     <h1>{{ titre }}</h1>
     <p class="sous-titre">
-        Du {{ periode.du|date('d/m/Y') }} au {{ periode.au|date('d/m/Y') }}
+        {# Une borne peut manquer — le bilan des pesées n'en impose aucune — et la phrase le dit. #}
+        {{ periode.libelle|capitalize }}
         — {{ nbLignes|number_format(0, ',', ' ') }} ligne(s)
         — édité le {{ 'now'|date('d/m/Y à H:i') }}
     </p>

@@ -70,6 +70,43 @@ class ApiHelper
         }
     }
 
+    /*
+        - TOUT LE RÉSULTAT, MAIS BORNÉ, ET QUI DIT OÙ IL S'ARRÊTE. 'all()' boucle jusqu'au bout :
+          c'est ce qu'il faut pour une liste déroulante de planteurs, dont on connaît l'ordre de
+          grandeur, pas pour une liste de pesées dont personne ne sait la taille à l'avance.
+
+        - 'tronque' est la raison d'être de cette méthode. Une liste coupée sans le dire est
+          exactement le défaut de l'API — elle plafonne une page à cent lignes et n'en souffle
+          mot — et un total calculé sur un morceau est un chiffre faux qui ne se signale pas.
+          L'écran qui s'en sert doit l'afficher ; il reçoit ici de quoi le faire.
+
+        @return array{items: list<array<string, mixed>>, total: int, tronque: bool}
+    */
+    public function allUpTo(string $endpoint, int $max, array $query = []): array
+    {
+        $items = [];
+        $total = 0;
+        $query['itemsPerPage'] = self::PAGE_MAX;
+
+        for($numero = 1; ; $numero++) {
+            $page = $this->page($endpoint, ['page' => $numero] + $query);
+            $total = $page['total'];
+            $items = [...$items, ...$page['items']];
+
+            if(count($page['items']) < self::PAGE_MAX || count($items) >= $total || count($items) >= $max) {
+                break;
+            }
+        }
+
+        $retenus = array_slice($items, 0, $max);
+
+        return [
+            'items' => $retenus,
+            'total' => $total,
+            'tronque' => count($retenus) < $total,
+        ];
+    }
+
     public function item(string $endpoint, array $query = [], array $headers = []): ?array
     {
         $response = $this->api->request('GET', $endpoint, [

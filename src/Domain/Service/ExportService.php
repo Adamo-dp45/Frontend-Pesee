@@ -101,7 +101,7 @@ final class ExportService
         */
         $classeur->getProperties()
             ->setTitle($etat->titre)
-            ->setSubject(sprintf('Du %s au %s', self::jour($periode->du), self::jour($periode->au)))
+            ->setSubject(ucfirst($periode->libelle()))
             ->setCategory('Webpesee');
 
         $feuille = $classeur->getActiveSheet();
@@ -254,10 +254,9 @@ final class ExportService
         $page->setRowsToRepeatAtTopByStartAndEnd(1, 1);
 
         $feuille->getHeaderFooter()->setOddHeader(sprintf(
-            '&L&"-,Bold"%s&R du %s au %s',
+            '&L&"-,Bold"%s&R %s',
             $etat->titre,
-            self::jour($periode->du),
-            self::jour($periode->au)
+            $periode->libelle()
         ));
         $feuille->getHeaderFooter()->setOddFooter('&LMontants en francs CFA.&RPage &P / &N');
 
@@ -306,11 +305,6 @@ final class ExportService
     }
 
     /** La période arrive en 'Y-m-d' : elle se lit en 'd/m/Y' partout où un humain la relit. */
-    private static function jour(string $date): string
-    {
-        return (new \DateTimeImmutable($date))->format('d/m/Y');
-    }
-
     /*
         - LE DOCUMENT IMPRIMÉ N'EST PLUS LE CLASSEUR. Le classeur garde toutes les colonnes — c'est
           une grille, elle ne déborde pas ; le document n'imprime que celles qu'on lit, met le
@@ -680,6 +674,6 @@ final class ExportService
 
     private function nomFichier(Etat $etat, Periode $periode, string $extension): string
     {
-        return sprintf('%s_%s_%s.%s', $etat->prefixe, $periode->du, $periode->au, $extension);
+        return sprintf('%s_%s.%s', $etat->prefixe, $periode->pourNomDeFichier(), $extension);
     }
 }

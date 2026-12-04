@@ -2,14 +2,22 @@ import * as React from 'react'
 import { ColumnDef } from '@tanstack/react-table'
 import { Badge } from '@/assets/components/ui/badge'
 import { ServerDataTable } from '../../components/server/server-data-table'
+import { ServerTableFiltres } from '../../components/server/server-table-filtres'
 import { entetesDepuis } from '../../components/server/server-data-table-column-header'
 import { dateHeure, MenuActions, texte } from '../../components/cellules'
 import { ServerMeta, ServerTableFilter, SortMeta } from '../../hooks/useServerTable'
 import { Pesee, StatutReglement } from '../../models/pesee.model'
+import { GroupeBilan } from '../../models/bilan.model'
+import { PeseesGroupees } from './PeseesGroupees'
 
 /*
     - La table du bilan. Elle ne décrit que les colonnes : le tri, les filtres et la pagination
       viennent de 'ServerDataTable', et l'état vit dans l'URL.
+
+    - DEUX DISPOSITIONS, UNE SEULE DÉFINITION DE FILTRES. L'écran se lit à plat ou plié par mois
+      puis par planteur, et les deux filtrent la même liste par la même URL : les critères se
+      construisent donc ici, une fois, avant de choisir ce qu'on affiche. C'est le contrôleur qui
+      dit laquelle des deux il a préparée, en envoyant ou non l'arbre.
 
     - UNE COLONNE PAR NOMBRE. Les montants étaient groupés sous « Montant », le transport et les
       restes en lignes secondaires dessous : lisible pour une ligne, illisible pour en comparer
@@ -45,11 +53,8 @@ const franc = (valeur: number | null | undefined) => `${(valeur ?? 0).toLocaleSt
 
 type Ligne = Pesee & { url: string; urlPaiement: string | null }
 
-interface Props {
-    items: Ligne[]
-    meta: ServerMeta
+interface Commun {
     queryParams: Record<string, string>
-    sortMeta: SortMeta
     /* Vrai pour un administrateur ou un opérateur : eux seuls versent aux planteurs */
     payable: boolean
     /* Les maps 'valeur => libellé' des listes déroulantes, bornées au périmètre par l'API */
@@ -59,8 +64,80 @@ interface Props {
     referentiels: Record<string, string[]>
 }
 
-export default function TablePesees({ items, meta, queryParams, sortMeta, payable, sites, produits, planteurs, referentiels }: Props) {
-    const entete = entetesDepuis(sortMeta)
+/*
+    - LES DEUX FORMES SONT EXCLUSIVES, et le typage le dit. La vue groupée ne pagine pas — ce sont
+      ses mois qui tiennent ce rôle — et n'a aucune colonne triable : lui passer 'meta' et
+      'sortMeta' vides laisserait croire à une liste de zéro ligne, triable par surcroît.
+*/
+type Props = Commun & (
+    | { groupe: GroupeBilan; items?: never; meta?: never; sortMeta?: never }
+    | { groupe: null; items: Ligne[]; meta: ServerMeta; sortMeta: SortMeta }
+)
+
+export default function TablePesees(props: Props) {
+    const { queryParams, payable, sites, produits, planteurs, referentiels } = props
+
+    /*
+        - Les valeurs des listes déroulantes libres viennent de '/api/stats/referentiels' : ce sont
+          celles RÉELLEMENT rencontrées dans les pesées du périmètre. Un transporteur qui n'est
+          jamais passé n'a aucune raison d'apparaître.
+    */
+    const libre = (nom: string, label: string): ServerTableFilter => ({
+        type: 'select',
+        name: nom,
+        label,
+        options: (referentiels[nom] ?? []).map(v => ({ value: v, label: v })),
+    })
+
+    /* Les référentiels qui sont des ENTITÉS, eux, arrivent par leur propre ressource : on filtre sur
+       l'identifiant, pas sur un libellé, et deux planteurs homonymes restent deux planteurs. */
+    const entite = (nom: string, label: string, options: Record<string, string>): ServerTableFilter => ({
+        type: 'select',
+        name: nom,
+        label,
+        options: Object.entries(options).map(([valeur, libelle]) => ({ value: valeur, label: libelle })),
+    })
+
+    const filtres: ServerTableFilter[] = [
+        { type: 'text', name: 'recherche', label: 'Rechercher', placeholder: 'Numéro de ticket…' },
+        entite('site', 'Tous les ponts bascules', sites),
+        entite('produit', 'Tous les produits', produits),
+        entite('fournisseur', 'Tous les planteurs', planteurs),
+        {
+            type: 'select',
+            name: 'statutReglement',
+            label: 'Tous les règlements',
+            options: [
+                { label: 'Non payée', value: 'NON_PAYE' },
+                { label: 'Partielle', value: 'PARTIEL' },
+                { label: 'Soldée', value: 'SOLDE' },
+                // Tout est parti sur l'épargne : ni un impayé, ni un solde, et elle manquait à la liste
+                { label: 'Retenue', value: 'RETENU' },
+            ],
+        },
+        libre('mouvement', 'Toutes les opérations'),
+        libre('destination', 'Toutes les destinations'),
+        libre('provenance', 'Toutes les provenances'),
+        libre('client', 'Tous les clients'),
+        libre('transporteur', 'Tous les transporteurs'),
+        libre('chauffeur', 'Tous les chauffeurs'),
+        libre('vehicule', 'Tous les véhicules'),
+    ]
+
+    /*
+        - LA MÊME BARRE DE FILTRES AU-DESSUS DE L'ARBRE, dans le même cadre : on resserre la liste,
+          puis on la parcourt pliée, sans repasser par la vue à plat.
+    */
+    if(props.groupe !== null) {
+        return (
+            <div className="overflow-hidden rounded-md border">
+                <ServerTableFiltres filters={filtres} queryParams={queryParams} />
+                <PeseesGroupees groupe={props.groupe} planteurs={planteurs} />
+            </div>
+        )
+    }
+
+    const entete = entetesDepuis(props.sortMeta)
 
     const colonnes: ColumnDef<Ligne, unknown>[] = [
         {
@@ -251,58 +328,11 @@ export default function TablePesees({ items, meta, queryParams, sortMeta, payabl
         },
     ]
 
-    /*
-        - Les valeurs des listes déroulantes libres viennent de '/api/stats/referentiels' : ce sont
-          celles RÉELLEMENT rencontrées dans les pesées du périmètre. Un transporteur qui n'est
-          jamais passé n'a aucune raison d'apparaître.
-    */
-    const libre = (nom: string, label: string): ServerTableFilter => ({
-        type: 'select',
-        name: nom,
-        label,
-        options: (referentiels[nom] ?? []).map(v => ({ value: v, label: v })),
-    })
-
-    /* Les référentiels qui sont des ENTITÉS, eux, arrivent par leur propre ressource : on filtre sur
-       l'identifiant, pas sur un libellé, et deux planteurs homonymes restent deux planteurs. */
-    const entite = (nom: string, label: string, options: Record<string, string>): ServerTableFilter => ({
-        type: 'select',
-        name: nom,
-        label,
-        options: Object.entries(options).map(([valeur, libelle]) => ({ value: valeur, label: libelle })),
-    })
-
-    const filtres: ServerTableFilter[] = [
-        { type: 'text', name: 'recherche', label: 'Rechercher', placeholder: 'Numéro de ticket…' },
-        entite('site', 'Tous les ponts bascules', sites),
-        entite('produit', 'Tous les produits', produits),
-        entite('fournisseur', 'Tous les planteurs', planteurs),
-        {
-            type: 'select',
-            name: 'statutReglement',
-            label: 'Tous les règlements',
-            options: [
-                { label: 'Non payée', value: 'NON_PAYE' },
-                { label: 'Partielle', value: 'PARTIEL' },
-                { label: 'Soldée', value: 'SOLDE' },
-                // Tout est parti sur l'épargne : ni un impayé, ni un solde, et elle manquait à la liste
-                { label: 'Retenue', value: 'RETENU' },
-            ],
-        },
-        libre('mouvement', 'Toutes les opérations'),
-        libre('destination', 'Toutes les destinations'),
-        libre('provenance', 'Toutes les provenances'),
-        libre('client', 'Tous les clients'),
-        libre('transporteur', 'Tous les transporteurs'),
-        libre('chauffeur', 'Tous les chauffeurs'),
-        libre('vehicule', 'Tous les véhicules'),
-    ]
-
     return (
         <ServerDataTable
             columns={colonnes}
-            data={items}
-            meta={meta}
+            data={props.items}
+            meta={props.meta}
             queryParams={queryParams}
             filters={filtres}
             messageVide="Aucune pesée ne correspond aux critères"

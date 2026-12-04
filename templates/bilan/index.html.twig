@@ -6,23 +6,41 @@
 
 {#
     - Les critères courants, reportés dans les liens d'export : un export doit sortir EXACTEMENT ce
-      qui est à l'écran. La période y est ajoutée explicitement, sinon un lien partagé retomberait
-      sur le mois en cours chez celui qui l'ouvre.
+      qui est à l'écran. La période y est ajoutée explicitement — quand elle est posée : cet écran
+      n'en impose aucune, et une borne vide dans un lien partagé ne voudrait rien dire.
 #}
-{% set criteres = queryParams|merge(periode.versParametres) %}
+{#
+    - 'vue' N'EST PAS UN CRITÈRE : c'est une façon de lire, pas une sélection. La laisser passer
+      dans les liens d'export ne changerait rien au fichier produit, mais ferait croire à qui lit
+      l'URL que l'export sort autre chose quand la page est pliée.
+#}
+{% set criteres = queryParams|filter((valeur, cle) => cle != 'vue')|merge(periode.versParametres) %}
+
+{#
+    - Le même jeu de critères SANS la page : c'est la base des deux liens du sélecteur ci-dessous.
+      'page' en sort parce que la vue groupée n'en a pas, et que revenir à la liste sur une page qui
+      n'existe plus donnerait un écran vide sans rien en dire.
+#}
+{% set baseVue = criteres|filter((valeur, cle) => cle != 'page') %}
 
 {% block body %}
     {{ include('bilan/_entete.html.twig', {
         titre: 'Bilan des pesées',
-        description: periode.libelle,
+        description: periode.libelle|capitalize,
         excel: 'bilan.export_excel',
         pdf: 'bilan.export_pdf',
     }) }}
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+        {#
+            - « pesées terminées » et non « sur la période » : les totaux ne comptent que les camions
+              RESSORTIS, alors que la liste, depuis qu'elle n'impose plus de période, montre aussi
+              ceux qui sont encore sur le pont. Deux chiffres voisins qui diffèrent sans qu'on
+              sache pourquoi font douter des deux.
+        #}
         {{ include('tableau_de_bord/_kpi.html.twig', {
             titre: 'Pesées', valeur: totaux.nbPesees|default(0), unite: '',
-            detail: 'sur la période', icone: 'lucide:layers'
+            detail: 'pesées terminées', icone: 'lucide:layers'
         }) }}
         {{ include('tableau_de_bord/_kpi.html.twig', {
             titre: 'Tonnage net', valeur: (totaux.tonnageNet|default(0)) / 1000, unite: 't',
@@ -38,28 +56,70 @@
         }) }}
     </div>
 
+    {#
+        - LE CHOIX DE DISPOSITION, juste après les totaux : c'est là qu'on décide comment on va lire
+          ce qui suit.
+
+        - DEUX LIENS, et non un interrupteur. La disposition vit dans l'URL comme les filtres, le
+          tri et la période : elle se partage par copier-coller, se met en favori, et le bouton
+          retour la défait. Un état React local ne donnerait rien de tout ça.
+    #}
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-1 rounded-lg border bg-muted/40 p-1">
+            <a href="{{ path('bilan.index', baseVue) }}"
+               {% if vue == 'liste' %}aria-current="page"{% endif %}
+               class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors {{ vue == 'liste' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground' }}">
+                <twig:ux:icon name="lucide:list" class="size-4" />
+                Liste
+            </a>
+            <a href="{{ path('bilan.index', baseVue|merge({vue: 'groupe'})) }}"
+               {% if vue == 'groupe' %}aria-current="page"{% endif %}
+               class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors {{ vue == 'groupe' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground' }}">
+                <twig:ux:icon name="lucide:calendar-days" class="size-4" />
+                Par mois et planteur
+            </a>
+        </div>
+
+        {% if vue == 'groupe' %}
+            <p class="text-xs text-muted-foreground">Tout est replié au départ : ouvrez un mois, puis un planteur.</p>
+        {% endif %}
+    </div>
+
     <twig:Card>
         <twig:Card:Header>
             <twig:Card:Title>Pesées</twig:Card:Title>
-            <twig:Card:Description>Cliquez sur un en-tête souligné pour trier sur l'ensemble du résultat</twig:Card:Description>
+            <twig:Card:Description>
+                {% if vue == 'groupe' %}
+                    Groupées par mois, puis par planteur — les totaux des en-têtes portent sur tout le résultat filtré
+                {% else %}
+                    Cliquez sur un en-tête souligné pour trier sur l'ensemble du résultat
+                {% endif %}
+            </twig:Card:Description>
         </twig:Card:Header>
         <twig:Card:Content>
             {#
                 - Table React : le tri et la pagination portent sur TOUT le résultat filtré, pas sur
                   les vingt-cinq lignes affichées. Elle ne fait aucun appel réseau — les données
                   arrivent d'ici, déjà cloisonnées par l'API.
+
+                - LA VUE GROUPÉE NE REÇOIT NI 'items', NI 'meta', NI 'sortMeta', et c'est volontaire :
+                  elle ne pagine pas et n'a pas de colonne triable. Les envoyer vides laisserait
+                  croire à une liste de zéro ligne, et le typage du composant le refuse.
             #}
-            <div {{ react_component('Bilan/TablePesees', {
-                items: items,
-                meta: meta,
+            {% set proprietes = {
                 queryParams: queryParams,
-                sortMeta: sortMeta,
                 payable: payable,
                 sites: sites,
                 produits: produits,
                 planteurs: planteurs,
                 referentiels: referentiels,
-            }) }}></div>
+                groupe: groupe,
+            } %}
+            {% if groupe is null %}
+                {% set proprietes = proprietes|merge({ items: items, meta: meta, sortMeta: sortMeta }) %}
+            {% endif %}
+
+            <div {{ react_component('Bilan/TablePesees', proprietes) }}></div>
         </twig:Card:Content>
     </twig:Card>
 {% endblock %}

@@ -24,6 +24,22 @@ export const texte = (valeur: string | null | undefined): string =>
     valeur === null || valeur === undefined || valeur === '' ? '—' : valeur
 
 /*
+    - VERT CE QUI EST FINI, ROUGE CE QUI RESTE DÛ. La règle est énoncée ICI et nulle part ailleurs :
+      la file du guichet et le bilan groupé la lisent tous les deux, et deux énoncés finiraient par
+      peindre le même montant de deux couleurs d'un écran à l'autre.
+
+    - CE QUI N'EST PAS VALORISÉ N'EST NI L'UN NI L'AUTRE, et c'est le piège à éviter. Une récolte
+      sans prix et un transport sans barème valent zéro, donc un reste nul : en vert, ils
+      annonceraient un règlement que personne n'a fait. Ils gardent le gris, comme le dit
+      'StatutReglement' côté API — une pesée non tarifée n'est jamais soldée.
+
+    - Le rouge n'est pas 'destructive' : il ne dit pas qu'on s'est trompé, il dit qu'il y a encore
+      de l'argent à sortir.
+*/
+export const teinteDuReste = (valorise: number, reste: number): string | undefined =>
+    valorise <= 0 ? undefined : reste > 0 ? 'text-impaye' : 'text-solde'
+
+/*
     - L'API range les numéros au format que les agrégateurs exigent, '+2250701020304'. C'est
       illisible pour qui doit le vérifier de vive voix avec un planteur, alors on le regroupe à
       l'affichage — sans jamais toucher à la valeur stockée, qui, elle, doit rester canonique.
