@@ -93,7 +93,15 @@ final class ExportPaginationTest extends TestCase
         $twig = $this->createStub(Environment::class);
 
         $twig->method('render')->willReturnCallback(function(string $nom, array $contexte = []): string {
-            $this->lignesRendues = $contexte['lignes'] ?? [];
+            /*
+                - LES LIGNES VIVENT DANS LES SECTIONS depuis que l'impression sait grouper : un
+                  document sans groupeur en a UNE, sans titre. On les remet à plat ici, parce que
+                  ce cas ne regarde pas le groupage mais le NOMBRE de lignes rassemblées.
+            */
+            $this->lignesRendues = array_merge(...array_map(
+                static fn(array $section): array => $section['lignes'],
+                $contexte['sections'] ?? [['lignes' => []]]
+            ));
 
             return '<p>sans importance</p>';
         });

@@ -10,20 +10,13 @@ import {
     DropdownMenuTrigger,
 } from '@/assets/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/assets/components/ui/tooltip'
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/assets/components/ui/select'
 import { cn } from '@/assets/lib/utils'
 import { ServerDataTable } from '../../components/server/server-data-table'
 import { entetesDepuis } from '../../components/server/server-data-table-column-header'
 import { dateSeule, Etat, numero, texte } from '../../components/cellules'
 import { ServerMeta, ServerTableFilter, SortMeta } from '../../hooks/useServerTable'
 import ModaleVersement, { LigneAVerser, PartARegler } from './ModaleVersement'
-import ModaleVersementLot, { LotAVerser, PartDuLot } from './ModaleVersementLot'
+import ModaleVersementLot, { LotAVerser } from './ModaleVersementLot'
 import { Checkbox } from '@/assets/components/ui/checkbox'
 
 /*
@@ -55,6 +48,9 @@ import { Checkbox } from '@/assets/components/ui/checkbox'
 */
 
 type Ligne = LigneAVerser & { url: string }
+
+/* Les deux parts d'une pesée, cochées indépendamment : le transport de l'une et la récolte de l'autre. */
+type PartsCochees = { produit: boolean; transport: boolean }
 
 interface Props {
     items: Ligne[]
@@ -100,21 +96,106 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
         - ELLE SE VIDE À CHAQUE PAGE, parce qu'elle vit dans ce composant et que changer de page le
           remonte. C'est le bon comportement : cocher sur deux pages puis verser donnerait un total
           dont la moitié n'est plus à l'écran.
+
+        - ON COCHE UNE PART, PAS UNE PESÉE. C'est la forme que prend le geste au guichet : le
+          planteur réclame le transport du dernier voyage, qu'il a avancé de sa poche, et la
+          récolte d'avant-hier, qui est pesée depuis. Une part unique pour tout le lot l'obligeait
+          à deux versements là où il n'y a qu'un passage à la caisse.
+
+        - LA CASE DE LIGNE EST UN RACCOURCI qui prend les deux parts à la fois, et les rend
+          ensemble. Elle ne porte aucun état à elle : elle lit celui des deux parts.
     */
-    const [coches, setCoches] = React.useState<number[]>([])
-    const [partDuLot, setPartDuLot] = React.useState<PartDuLot>('tout')
+    const [coches, setCoches] = React.useState<Record<number, PartsCochees>>({})
     const [lotAConfirmer, setLotAConfirmer] = React.useState<LotAVerser | null>(null)
 
-    const sel = items.filter(ligne => coches.includes(ligne.id))
+    /*
+        - LE MASQUE NE SERT QU'UNE FOIS COLLÉE, et c'est pour ça qu'on l'observe. La barre recouvre
+          une bande de 24 px au-dessus d'elle — le padding de '.content', où les lignes du tableau
+          passeraient en clair. Mais AU REPOS cette même bande mordait sur le bas des cartes de
+          totaux : leur bordure disparaissait sous un rectangle de la couleur de la page.
+
+        - UNE SENTINELLE D'UN PIXEL juste au-dessus de la barre répond à la question : tant qu'on la
+          voit, la barre est à sa place ; dès qu'elle sort par le haut, la barre est collée. Un
+          écouteur de défilement ferait la même chose en se déclenchant à chaque pixel.
+
+        - LES DEUX CLASSES S'ANNULENT EN HAUTEUR ('-mt-6' et 'pt-6'), donc les poser et les retirer
+          ne déplace rien : pas de sursaut au moment où la barre se colle.
+    */
+    const sentinelle = React.useRef<HTMLDivElement>(null)
+    const [collee, setCollee] = React.useState(false)
+
+    React.useEffect(() => {
+        const cible = sentinelle.current
+
+        if (cible === null) {
+            return
+        }
+
+        const observateur = new IntersectionObserver(
+            ([entree]) => setCollee(!entree.isIntersecting),
+            { root: cible.closest('.content'), threshold: 1 },
+        )
+
+        observateur.observe(cible)
+
+        return () => observateur.disconnect()
+    }, [])
+
+    const partsDe = (ligne: Ligne): PartsCochees => coches[ligne.id] ?? { produit: false, transport: false }
+
+    const sel = items.filter(ligne => {
+        const parts = partsDe(ligne)
+
+        return parts.produit || parts.transport
+    })
+
     const planteurVerrouille = sel[0]?.fournisseur?.id ?? null
 
-    const basculer = (ligne: Ligne) => setCoches(avant =>
-        avant.includes(ligne.id) ? avant.filter(id => id !== ligne.id) : [...avant, ligne.id]
-    )
+    /*
+        - CE QUI RESTE À ENGAGER, et non à payer : un versement en vol a déjà quitté la caisse, et
+          l'API écarterait la part en silence. Une part à zéro ne se coche donc pas.
+    */
+    const engageableProduit = (ligne: Ligne) => ligne.resteaengagerproduit ?? 0
+    const engageableTransport = (ligne: Ligne) => ligne.resteaengagertransport ?? 0
 
-    /* Ce qui reste À ENGAGER, et non à payer : un versement en vol a déjà quitté la caisse, et l'API l'écarterait en silence. */
-    const totalProduit = sel.reduce((somme, ligne) => somme + (ligne.resteaengagerproduit ?? 0), 0)
-    const totalTransport = sel.reduce((somme, ligne) => somme + (ligne.resteaengagertransport ?? 0), 0)
+    const poser = (ligne: Ligne, parts: PartsCochees) => setCoches(avant => {
+        const suite = { ...avant }
+
+        if (parts.produit || parts.transport) {
+            suite[ligne.id] = parts
+        } else {
+            delete suite[ligne.id]
+        }
+
+        return suite
+    })
+
+    const basculerPart = (ligne: Ligne, part: keyof PartsCochees) => {
+        const parts = partsDe(ligne)
+
+        poser(ligne, { ...parts, [part]: !parts[part] })
+    }
+
+    /* La case de ligne prend les deux parts ENGAGEABLES, et les rend ensemble. */
+    const basculerLigne = (ligne: Ligne) => {
+        const parts = partsDe(ligne)
+        const prise = parts.produit || parts.transport
+
+        poser(ligne, prise
+            ? { produit: false, transport: false }
+            : { produit: engageableProduit(ligne) > 0, transport: engageableTransport(ligne) > 0 })
+    }
+
+    /*
+        - CE QUI OUVRE UNE LIGNE À LA SÉLECTION, en un seul endroit : rien ne la ferme au versement,
+          elle appartient au planteur déjà choisi, et il lui reste quelque chose à engager.
+    */
+    const cochable = (ligne: Ligne) => !ligne.motifNonPayable
+        && (planteurVerrouille === null || ligne.fournisseur?.id === planteurVerrouille)
+        && engageableProduit(ligne) + engageableTransport(ligne) > 0
+
+    const totalProduit = sel.reduce((somme, ligne) => somme + (partsDe(ligne).produit ? engageableProduit(ligne) : 0), 0)
+    const totalTransport = sel.reduce((somme, ligne) => somme + (partsDe(ligne).transport ? engageableTransport(ligne) : 0), 0)
 
     const colonnes: ColumnDef<Ligne, unknown>[] = [
         {
@@ -128,14 +209,16 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
             */
             cell: ({ row }) => {
                 const ligne = row.original
-                const autrePlanteur = planteurVerrouille !== null && ligne.fournisseur?.id !== planteurVerrouille
-                const rienAEngager = (ligne.resteaengagerproduit ?? 0) + (ligne.resteaengagertransport ?? 0) <= 0
+                const parts = partsDe(ligne)
+                const prise = parts.produit || parts.transport
 
                 return (
                     <Checkbox
-                        checked={coches.includes(ligne.id)}
-                        disabled={!!ligne.motifNonPayable || autrePlanteur || rienAEngager}
-                        onCheckedChange={() => basculer(ligne)}
+                        checked={prise}
+                        /* Une seule des deux parts cochée : l'état intermédiaire, qui dit qu'il reste quelque chose à prendre sur la ligne */
+                        indeterminate={prise && !(parts.produit && parts.transport)}
+                        disabled={!cochable(ligne)}
+                        onCheckedChange={() => basculerLigne(ligne)}
                         aria-label={`Sélectionner la pesée ${ligne.numticket ?? ligne.codepesee ?? ligne.id}`}
                     />
                 )
@@ -201,7 +284,22 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
             id: 'montantdu',
             header: () => entete('montantdu', 'Récolte', true),
             meta: { aDroite: true },
-            cell: ({ row }) => franize(row.original.montantdu),
+            /*
+                - LA CASE EST DANS LA COLONNE DE SA PART, et c'est la seule place qui marche : la
+                  file porte quinze colonnes et défile de côté. Groupées ailleurs — sur le reste,
+                  tout à droite — il fallait tirer la barre horizontale avant de pouvoir cocher.
+            */
+            cell: ({ row }) => (
+                <CasePart
+                    ligne={row.original}
+                    montant={franize(row.original.montantdu)}
+                    aRegler={engageableProduit(row.original)}
+                    coche={partsDe(row.original).produit}
+                    ouvert={cochable(row.original)}
+                    onBasculer={() => basculerPart(row.original, 'produit')}
+                    libelle="la récolte"
+                />
+            ),
         },
         {
             id: 'montanttransport',
@@ -209,10 +307,16 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
             meta: { aDroite: true },
             /* « 15 F le kilo », « Forfait », les bornes du tarif : la phrase vient de l'API, déjà écrite. */
             cell: ({ row }) => (
-                <span className="inline-flex items-center justify-end gap-1">
-                    {franize(row.original.montanttransport)}
-                    <Infobulle texte={row.original.explicationTransport} />
-                </span>
+                <CasePart
+                    ligne={row.original}
+                    montant={franize(row.original.montanttransport)}
+                    apres={<Infobulle texte={row.original.explicationTransport} />}
+                    aRegler={engageableTransport(row.original)}
+                    coche={partsDe(row.original).transport}
+                    ouvert={cochable(row.original)}
+                    onBasculer={() => basculerPart(row.original, 'transport')}
+                    libelle="le transport"
+                />
             ),
         },
         {
@@ -258,7 +362,7 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
             /*
                 - LA CRÉANCE DU PLANTEUR, et c'est ce que totalise la carte du haut : les deux
                   chiffres doivent se recouper à l'œil. Ce qu'on peut encore ENGAGER est plus bas
-                  de l'en-vol, et c'est la modale qui le borne — elle seule en a besoin.
+                  de l'en-vol, et c'est la barre du haut qui le porte — elle seule en a besoin.
             */
             cell: ({ row }) => {
                 const produit = row.original.resteapayerproduit ?? 0
@@ -313,7 +417,7 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
 
     const francs = (valeur: number) => `${valeur.toLocaleString('fr-FR')} F`
 
-    const totalDuLot = (partDuLot === 'TRANSPORT' ? 0 : totalProduit) + (partDuLot === 'RECOLTE' ? 0 : totalTransport)
+    const totalDuLot = totalProduit + totalTransport
 
     return (
         <>
@@ -354,9 +458,15 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
                   la barre — on voyait une bande claire AU-DESSUS du fond teinté, à l'intérieur du
                   même cadre. Elle ne porte donc qu'un fond opaque, de la même couleur que la page ;
                   la bordure, l'arrondi et l'ombre vivent sur la boîte teintée, celle qu'on voit.
+
+                - ET SON MASQUE N'EXISTE QUE COLLÉE ('collee'), sans quoi il mordait sur le bas des
+                  cartes de totaux : leur bordure passait sous un rectangle de la couleur de la page,
+                  et on cherchait longtemps d'où venait ce bord manquant.
             */}
+            <div ref={sentinelle} aria-hidden className="h-px" />
+
             {sel.length > 0 && (
-                <div className="sticky -top-6 z-30 -mt-6 mb-4 bg-background pt-6">
+                <div className={cn('sticky -top-6 z-30 mb-4 bg-background', collee && '-mt-6 pt-6')}>
                     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/60 bg-primary/20 px-4 py-3 shadow-md">
                     <div className="min-w-44 flex-1">
                         <div className="text-sm font-medium">
@@ -367,22 +477,7 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
                         </div>
                     </div>
 
-                    <Select
-                        value={partDuLot}
-                        onValueChange={valeur => setPartDuLot((valeur ?? 'tout') as PartDuLot)}
-                        items={{ tout: 'Tout', RECOLTE: 'La récolte', TRANSPORT: 'Le transport' }}
-                    >
-                        <SelectTrigger className="h-9 w-40">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="tout">Tout</SelectItem>
-                            <SelectItem value="RECOLTE">La récolte</SelectItem>
-                            <SelectItem value="TRANSPORT">Le transport</SelectItem>
-                        </SelectContent>
-                    </Select>
-
-                    <Button variant="outline" size="sm" onClick={() => setCoches([])}>Tout décocher</Button>
+                    <Button variant="outline" size="sm" onClick={() => setCoches({})}>Tout décocher</Button>
 
                     <Button
                         size="sm"
@@ -390,7 +485,8 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
                         onClick={() => setLotAConfirmer({
                             planteur: texte(sel[0]?.fournisseur?.nomComplet),
                             tickets: sel.map(ligne => ligne.numticket ?? ligne.codepesee ?? `#${ligne.id}`),
-                            operationIds: sel.map(ligne => ligne.id),
+                            recolteIds: sel.filter(ligne => partsDe(ligne).produit).map(ligne => ligne.id),
+                            transportIds: sel.filter(ligne => partsDe(ligne).transport).map(ligne => ligne.id),
                             produit: totalProduit,
                             transport: totalTransport,
                         })}
@@ -433,7 +529,6 @@ export default function TableAPayer({ items, meta, queryParams, sortMeta, sites,
 
             <ModaleVersementLot
                 lot={lotAConfirmer}
-                part={partDuLot}
                 url={urlVersementGroupe}
                 jeton={jeton}
                 onFermer={() => setLotAConfirmer(null)}
@@ -521,6 +616,57 @@ function messagesDe(ligne: Ligne): Messages {
         bloquants: [motif, duPlanteur !== motif ? duPlanteur : null].filter(Boolean) as string[],
         explications: [ligne.origineTarifLibelle, ligne.explicationTransport].filter(Boolean) as string[],
     }
+}
+
+/*
+    - LE MONTANT DE SA COLONNE, ET LA CASE QUI LE RÈGLE. La case vit dans la colonne de sa part —
+      Récolte, Transport — et nulle part ailleurs : la file porte quinze colonnes et défile de
+      côté, si bien qu'un groupe de cases logé plus loin obligeait à tirer la barre horizontale
+      avant de pouvoir cocher quoi que ce soit.
+
+    - CE QUI EST ÉCRIT N'EST PAS CE QUI SORT, et c'est la seule subtilité de cette cellule. La
+      colonne porte la valeur de la part — ce que vaut la récolte, ce que vaut le trajet — tandis
+      que le versement se borne à ce qui reste À ENGAGER : la retenue est déjà partie sur
+      l'épargne, et un versement en vol a déjà quitté la caisse. Quand les deux diffèrent, la
+      somme qui sortira s'écrit sous le montant, pour que personne n'ait à la deviner.
+
+    - UNE PART SANS RIEN À ENGAGER N'A PAS DE CASE. Une case qui ne répond pas invite à cliquer
+      deux fois avant qu'on se demande pourquoi ; son absence dit déjà que tout est réglé de ce
+      côté-là.
+*/
+function CasePart({ ligne, montant, apres, aRegler, coche, ouvert, onBasculer, libelle }: {
+    ligne: Ligne
+    montant: React.ReactNode
+    apres?: React.ReactNode
+    aRegler: number
+    coche: boolean
+    ouvert: boolean
+    onBasculer: () => void
+    libelle: string
+}) {
+    const cochable = ouvert && aRegler > 0
+
+    return (
+        <div className="flex flex-col items-end gap-0.5">
+            <span className="inline-flex items-center justify-end gap-1.5">
+                {cochable && (
+                    <Checkbox
+                        checked={coche}
+                        onCheckedChange={onBasculer}
+                        aria-label={`Régler ${libelle} de la pesée ${ligne.numticket ?? ligne.codepesee ?? ligne.id}`}
+                    />
+                )}
+                <span className={cn(coche && 'font-medium')}>{montant}</span>
+                {apres}
+            </span>
+
+            {cochable && aRegler !== (libelle === 'la récolte' ? ligne.montantdu : ligne.montanttransport) && (
+                <span className="text-xs font-normal whitespace-nowrap text-muted-foreground">
+                    à régler {aRegler.toLocaleString('fr-FR')} F
+                </span>
+            )}
+        </div>
+    )
 }
 
 /*

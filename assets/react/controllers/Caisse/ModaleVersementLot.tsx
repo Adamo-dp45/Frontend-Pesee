@@ -20,9 +20,13 @@ import {
 
 /*
     - LA CONFIRMATION D'UN VERSEMENT GROUPÉ, et rien de plus. Aucun montant ne s'y saisit : cocher
-      des pesées veut dire les régler EN ENTIER, et c'est la décision qui tient tout le reste — il
+      une part veut dire la régler EN ENTIER, et c'est la décision qui tient tout le reste — il
       n'y a pas de répartition à décider, donc pas de champ à remplir, donc pas de façon de se
       tromper d'un franc.
+
+    - DEUX LISTES PARTENT D'ICI, et non une liste plus une part : le planteur règle le transport
+      d'une pesée et la récolte d'une autre en un seul passage à la caisse. Une pesée dont les
+      deux parts sont cochées figure dans les deux.
 
     - CE QU'ELLE DEMANDE : le mode de règlement, et le numéro du chèque s'il y a lieu. Ce qu'elle
       MONTRE : à qui, combien, sur quelles pesées — les trois choses qu'on vérifie avant de sortir
@@ -41,19 +45,18 @@ const MODES = [
     { valeur: 'CHEQUE', libelle: 'Chèque' },
 ] as const
 
-export type PartDuLot = 'tout' | 'RECOLTE' | 'TRANSPORT'
-
 export interface LotAVerser {
     planteur: string
     tickets: string[]
-    operationIds: number[]
+    /* Les pesées dont on règle la récolte, celles dont on règle le transport. Une pesée peut être dans les deux. */
+    recolteIds: number[]
+    transportIds: number[]
     produit: number
     transport: number
 }
 
 interface Props {
     lot: LotAVerser | null
-    part: PartDuLot
     url: string
     jeton: string
     onFermer: () => void
@@ -61,7 +64,7 @@ interface Props {
 
 const francs = (valeur: number) => `${valeur.toLocaleString('fr-FR')} F`
 
-export default function ModaleVersementLot({ lot, part, url, jeton, onFermer }: Props) {
+export default function ModaleVersementLot({ lot, url, jeton, onFermer }: Props) {
     const [mode, setMode] = React.useState<string>('ESPECES')
     const [cheque, setCheque] = React.useState('')
 
@@ -77,9 +80,8 @@ export default function ModaleVersementLot({ lot, part, url, jeton, onFermer }: 
         return null
     }
 
-    const produit = part === 'TRANSPORT' ? 0 : lot.produit
-    const transport = part === 'RECOLTE' ? 0 : lot.transport
-    const total = produit + transport
+    const total = lot.produit + lot.transport
+    const pesees = new Set([...lot.recolteIds, ...lot.transportIds]).size
 
     const refus = mode === 'CHEQUE' && cheque.trim() === ''
         ? 'Le numéro du chèque est obligatoire : sans lui, le règlement est introuvable sur le relevé bancaire.'
@@ -91,7 +93,7 @@ export default function ModaleVersementLot({ lot, part, url, jeton, onFermer }: 
                 <DialogHeader>
                     <DialogTitle>Verser à {lot.planteur}</DialogTitle>
                     <DialogDescription>
-                        {lot.operationIds.length} pesée{lot.operationIds.length > 1 ? 's' : ''} · {lot.tickets.join(', ')}
+                        {pesees} pesée{pesees > 1 ? 's' : ''} · {lot.tickets.join(', ')}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -99,9 +101,11 @@ export default function ModaleVersementLot({ lot, part, url, jeton, onFermer }: 
                 <form method="post" action={url} encType="multipart/form-data" className="grid gap-4">
                     {/* 'defaultValue' et non 'value' : le contrôleur CSRF sans état remplace le contenu du champ au moment du 'submit', et un champ contrôlé par React reverrouille la propriété derrière lui. */}
                     <input type="hidden" name="_csrf_token" data-controller="csrf-protection" defaultValue={jeton} />
-                    <input type="hidden" name="part" value={part} />
-                    {lot.operationIds.map(id => (
-                        <input key={id} type="hidden" name="operationIds[]" value={id} />
+                    {lot.recolteIds.map(id => (
+                        <input key={`r${id}`} type="hidden" name="recolteIds[]" value={id} />
+                    ))}
+                    {lot.transportIds.map(id => (
+                        <input key={`t${id}`} type="hidden" name="transportIds[]" value={id} />
                     ))}
 
                     {/*
@@ -112,11 +116,11 @@ export default function ModaleVersementLot({ lot, part, url, jeton, onFermer }: 
                     <div className="grid gap-1.5 rounded-md border border-border px-3 py-2.5 text-sm">
                         <div className="flex items-center justify-between gap-3">
                             <span className="text-muted-foreground">Récolte</span>
-                            <span>{francs(produit)}</span>
+                            <span>{francs(lot.produit)}</span>
                         </div>
                         <div className="flex items-center justify-between gap-3">
                             <span className="text-muted-foreground">Transport</span>
-                            <span>{francs(transport)}</span>
+                            <span>{francs(lot.transport)}</span>
                         </div>
                         <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-2 font-medium">
                             <span>Total</span>
@@ -164,7 +168,7 @@ export default function ModaleVersementLot({ lot, part, url, jeton, onFermer }: 
                             accept=".pdf,.jpg,.jpeg,.png,.webp"
                         />
                         <span className="text-xs text-muted-foreground">
-                            La décharge signée pour ces {lot.operationIds.length} pesées. Elle sera jointe à chacune.
+                            La décharge signée pour ces {pesees} pesées. Elle sera jointe à chacune.
                         </span>
                     </div>
 

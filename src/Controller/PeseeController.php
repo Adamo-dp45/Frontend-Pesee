@@ -245,8 +245,9 @@ final class PeseeController extends GestionController
           trois tickets ; les régler un par un, c'est trois fois l'écran et trois fois le risque
           d'en oublier un.
 
-        - AUCUN MONTANT NE REMONTE D'ICI : cocher une pesée veut dire la régler en entier, et c'est
-          l'API qui calcule ce qui reste à engager sur chacune. Le seul choix relayé est la PART.
+        - AUCUN MONTANT NE REMONTE D'ICI : cocher une part veut dire la régler en entier, et c'est
+          l'API qui calcule ce qui lui reste à engager. Ce qui remonte, ce sont deux listes de
+          pesées : celles dont on règle la récolte, celles dont on règle le transport.
 
         - ELLE REDIRIGE TOUJOURS, succès comme refus, et revient sur la file AVEC SES FILTRES : dans
           cette application un POST ne rend jamais une vue, Turbo l'avalerait.
@@ -267,13 +268,15 @@ final class PeseeController extends GestionController
             return $retour;
         }
 
-        $part = (string) $request->request->get('part', 'tout');
-
         try {
             $resultat = $this->api->post('/api/paiements/lot', [
-                'operationIds' => array_map('intval', (array) $request->request->all('operationIds')),
-                /* 'tout' n'est pas une part pour l'API : c'est l'absence de choix, donc null. */
-                'part' => in_array($part, ['RECOLTE', 'TRANSPORT'], true) ? $part : null,
+                /*
+                    - DEUX LISTES, et non une liste plus une part : au guichet, un planteur règle le
+                      transport d'une pesée et la récolte d'une autre en un seul passage. Une pesée
+                      dont les deux parts sont cochées figure dans les deux — l'API les fusionne.
+                */
+                'recolteIds' => array_map('intval', (array) $request->request->all('recolteIds')),
+                'transportIds' => array_map('intval', (array) $request->request->all('transportIds')),
                 'modeReglement' => (string) $request->request->get('modeReglement', 'ESPECES'),
                 'numeroCheque' => $this->ouRien($request, 'numeroCheque'),
             ]);
